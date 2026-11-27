@@ -1,0 +1,90 @@
+.tft-page .main-content{max-width:1380px}.tft-hero{padding:30px 34px;margin-bottom:18px;display:grid;grid-template-columns:1fr 2fr;gap:26px;align-items:end}.tft-hero h2{font-size:23px;margin:7px 0}.tft-hero p{color:var(--muted);margin:0;max-width:460px;line-height:1.6}.tft-form{display:grid;grid-template-columns:1.4fr .8fr .8fr auto;gap:10px;align-items:end}.tft-form label{display:grid;gap:7px;font:9px 'DM Mono';letter-spacing:.12em;color:#7d8ea8}.tft-form input,.tft-form select{width:100%;border:1px solid var(--line);border-radius:8px;background:#091321;color:var(--text);padding:12px;font:12px Manrope;letter-spacing:0}.tft-status{grid-column:2/-1;color:var(--green);font:10px 'DM Mono';margin-top:4px!important}.tft-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.tft-card{padding:24px 26px;min-height:220px}.tft-card-head{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #263750;padding-bottom:13px;margin-bottom:16px}.tft-card-head h2{margin:4px 0 0;font-size:17px}.tft-identity{display:flex;gap:15px;align-items:center}.tft-avatar{height:54px;width:54px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,#7864ff,#4ee7c7);color:#07111c;font-weight:800}.tft-identity h3{margin:0;font-size:18px}.tft-identity small,.tft-identity p{color:var(--muted);margin:4px 0}.tft-stat-grid{display:flex;gap:38px;margin-top:25px}.tft-stat-grid small{display:block;color:#73839b;font:9px 'DM Mono';margin-bottom:5px}.tft-stat-grid b{font-size:13px}.tft-bars{display:grid;gap:13px}.tft-bar>div{display:flex;justify-content:space-between;margin-bottom:5px}.tft-bar b{font-size:11px}.tft-bar small{color:var(--muted);font-size:10px}.tft-bar span{display:block;height:6px;background:#17263a;border-radius:99px;overflow:hidden}.tft-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--purple));border-radius:inherit}.tft-matches{display:grid}.tft-match{display:grid;grid-template-columns:45px 1fr auto;align-items:center;padding:10px 0;border-bottom:1px solid #1c2b40}.tft-match b{color:var(--gold)}.tft-match span{font-size:11px}.tft-match small{color:var(--muted)}.tier-card{grid-column:1/-1}.tft-tierlist{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.tier-row{display:flex;align-items:center;gap:12px;border:1px solid #263952;background:#0d1827;padding:12px;border-radius:9px}.tier-row div{flex:1;display:grid;gap:4px}.tier-row b{font-size:11px}.tier-row small{color:var(--muted);font-size:10px}.tier-row>span{color:var(--cyan)}.tier-badge{height:28px;width:28px;display:grid;place-items:center;border-radius:7px;color:#07111c}.tier-S{background:var(--gold)}.tier-A{background:var(--cyan)}.tft-empty{color:var(--muted);padding:22px 0;font-size:12px}.tft-page footer{margin-top:20px}@media(max-width:900px){.tft-hero{grid-template-columns:1fr}.tft-form{grid-template-columns:1fr 1fr}.tft-status{grid-column:1/-1}}@media(max-width:620px){.tft-grid,.tft-tierlist{grid-template-columns:1fr}.tier-card{grid-column:auto}.tft-form{grid-template-columns:1fr}}
+.tier-row summary{display:flex;align-items:center;gap:12px;cursor:pointer;list-style:none}.tier-row summary::-webkit-details-marker{display:none}.comp-detail{grid-column:1/-1;border-top:1px solid #263952;margin-top:10px;padding-top:10px;display:grid;gap:7px}.comp-unit{display:grid;grid-template-columns:1.2fr 1fr 2fr;gap:8px;font-size:10px}.comp-unit small{color:var(--muted)}.comp-unit em{color:var(--cyan);font-style:normal}
+
+.entry-head {align-items:center;gap:8px}
+.entry-head img {object-fit:contain;border-radius:5px}
+.entry-head small {margin-left:auto}
+.entry-head em {font:600 11px Manrope,sans-serif;color:var(--gold)}
+.tft-stat-grid {align-items:end;flex-wrap:wrap}
+.tft-stat-grid figure {margin:0;text-align:center}
+.tft-stat-grid small {margin-top:5px}
+.placement-cup {width:18px;height:18px;fill:currentColor;stroke:currentColor;stroke-width:1.65}
+.placement-cup.gold {color:#ecc052}.placement-cup.silver {color:#c8d5e2}.placement-cup.bronze {color:#ce9165}
+.placement-cup.outline {color:#8495a9;fill:none}
+.tft-match {grid-template-columns:60px 1fr auto}
+.tft-match b {display:flex;align-items:center;gap:6px}
+
+.tft-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.profile-card,.matches-card,.tier-card{grid-column:1/-1}
+.tft-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.tft-stat-grid figure{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:155px;background:#0c1828;border:1px solid var(--line);border-radius:8px}
+.tft-stat-grid img{width:112px;height:112px;object-fit:contain}
+.usage-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.usage-table th,.usage-table td{font-size:.8rem;padding:8px 3px;border-bottom:1px solid var(--line);text-align:right}
+.usage-table th{color:var(--muted);font-weight:500}
+.usage-table :is(th,td):first-child{text-align:left}
+.usage-name{display:flex;align-items:center;gap:9px}
+.usage-name small{display:block;color:var(--gold)}
+.usage-icon{width:38px;height:38px;border-radius:50%;object-fit:cover}
+.match-board{padding:14px 0;border-bottom:1px solid var(--line)}
+.match-board header,.match-board header b,.unit-line,.equipped{display:flex;align-items:center;gap:6px}
+.match-board header{gap:14px;color:var(--muted);font-size:.8rem;flex-wrap:wrap}
+.match-board header b{color:var(--text)}
+.match-board time{margin-left:auto}
+.board-details{display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:center;margin-top:12px}
+.unit-line{flex-wrap:wrap;align-items:flex-start}
+.board-unit{width:52px;text-align:center}
+.board-unit strong{display:block;color:var(--gold);font-size:.72rem}
+.board-icon{display:block;width:52px;height:52px;border:1px solid #47647f;border-radius:6px;object-fit:cover}
+.equipped{gap:1px;flex-wrap:wrap;margin-top:2px}
+.equip-icon{width:16px;height:16px}
+.board-details ol{padding:0;margin:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 9px;font-size:.76rem}
+.board-details li{overflow-wrap:anywhere}.board-details li small{color:var(--muted)}.own-player{color:var(--cyan);font-weight:700}
+@media(max-width:1000px){.tft-grid,.board-details{grid-template-columns:1fr}}
+
+.unranked-emblem{width:112px;height:112px;padding:14px}
+.tft-page .usage-table :is(th,td),.tft-page .tft-bar b,.tft-page .board-details li,.tft-page .match-board header{font-size:14px}
+.tft-page .tft-bar small,.tft-page .tier-row :is(small,b),.tft-page .tft-form label,.tft-page .tft-stat-grid small,.tft-page .tft-status{font-size:12px}
+
+.tft-tierlist .tier-row{display:block;min-width:0}
+.tft-tierlist .tier-badge{background:#f3ce85}
+.history-layout summary,.tier-row summary{cursor:pointer;padding:6px}
+.history-layout small{color:var(--muted)}
+.hex-board,.tier-row .hex-board{display:grid;gap:3px;max-width:620px;margin:12px auto;width:100%}
+.hex-board .hex-row,.tier-row .hex-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-right:6%}
+.hex-row:nth-child(even){transform:translateX(6%)}
+.hex-board .hex-cell{display:grid;position:relative;aspect-ratio:1.12;background:#213047;place-items:center;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.hex-piece{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hex-stars{position:absolute;top:1%;left:50%;transform:translateX(-50%);border-radius:4px;background:#08111de0;color:#ffcf69;font:bold clamp(9px,1vw,14px)/1.2 system-ui;padding:0 2px;pointer-events:none}
+.hex-board .hex-items{position:absolute;bottom:10%;display:flex;justify-content:center;gap:1px}
+.hex-items img{width:clamp(9px,1vw,16px);height:auto}
+.tft-identity .tft-avatar { width:clamp(78px,8vw,104px); height:auto; aspect-ratio:1; object-fit:cover; }
+.tft-tierlist { grid-template-columns:minmax(0,1fr); }
+.comp-sample { color:var(--muted); line-height:1.5; }
+.tier-row summary { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.comp-rates { display:flex; flex-wrap:wrap; gap:8px 20px; margin-left:auto; color:var(--muted); }
+.comp-rates b { font-variant-numeric:tabular-nums; color:var(--text); }
+.comp-tier { min-width:0; border-block-end:1px solid var(--line); }
+.comp-tier > summary { cursor:pointer; padding:12px 6px; font-weight:700; }
+.comp-tier > summary small { margin-left:8px; color:var(--muted); }
+.comp-tier .tier-row { margin-bottom:6px; }
+.comp-rates > span { white-space:nowrap; }
+.match-board.history-layout > summary { display:block; cursor:pointer; }
+.match-board.history-layout > summary:focus-visible { outline:2px solid var(--cyan); }
+.match-board.history-layout > summary header::after { content:'▾'; }
+.match-board.history-layout[open] > summary header::after { content:'▴'; }
+.board-details ol { grid-auto-flow:column; grid-template-rows:repeat(4,auto); }
+.tier-card .tft-card-head h2 { font-size:clamp(20px,2vw,28px); }
+.tft-tierlist .comp-tier { --accent:#a4bad1; border:1px solid #344b62; border-inline-start:3px solid var(--accent); border-radius:9px; background:#101e30; }
+.comp-tier[data-tier="S"] { --accent:#f2ca7e; }
+.comp-tier[data-tier="A"] { --accent:#76d8ce; }
+.comp-tier[data-tier="B"] { --accent:#b5a8e8; }
+.comp-tier > summary { display:flex; align-items:center; gap:12px; padding:12px 16px; list-style:none; }
+.comp-tier > summary::-webkit-details-marker { display:none; }
+.comp-tier > summary:hover { background:#1a2b40; border-radius:8px; }
+.comp-tier > summary:focus-visible,.comp-tier .tier-row > summary:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+.tier-letter { display:grid; place-items:center; width:32px; height:32px; border:1px solid currentColor; border-radius:7px; color:var(--accent); }
+.comp-tier > summary small { margin-left:auto; font-size:12px; font-weight:500; }
+.comp-tier > summary::after,.comp-tier .tier-row > summary::after { content:''; width:7px; height:7px; margin:0 3px; border:solid var(--accent); border-width:0 2px 2px 0; transform:rotate(45deg); }
+.comp-tier[open] > summary::after,.comp-tier .tier-row[open] > summary::after { transform:rotate(225deg); }
+.comp-tier .tier-row { margin:4px 10px 9px; }

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b111f" />
+    <meta name="description" content="Runesmith: draft advice, runes and builds for League of Legends." />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml" />
+    <title>Runesmith · LoL Build Intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/styles-extra.css?v=20261127-9" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><span>RUNESMITH</span></div>
+        <div class="workspace-label">WORKSPACE</div>
+        <nav>
+          <button class="nav-item active"><span>⌁</span> Draft advisor</button>
+          <button class="nav-item" id="tftExplorerBtn"><span>◈</span> TFT explorer</button>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="sync-card"><span class="live-dot"></span><div><strong>Data synced</strong><small>Oct 12, 2026 · 14:32</small></div></div>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar"><div><span class="eyebrow">DRAFT ADVISOR / RANKED SOLO</span><h1>Your next match, <em>solved.</em></h1></div><div class="topbar-actions"><div class="patch-pill"><span class="pulse"></span> LIVE DATA <b id="patchVersion">PATCH —</b></div><button id="refreshAllBtn" class="refresh-btn">↻ Sync account</button></div></header>
+        <section class="hero-grid">
+          <div class="draft-panel panel">
+            <div class="panel-heading"><div><h2>Build your matchup</h2><p>Choose your role and opposing champion.</p></div><button id="resetBtn" class="text-btn">Reset draft ↺</button></div>
+            <div class="role-row" id="roleRow"></div>
+            <div class="field-label">OPPOSING CHAMPION</div>
+            <div class="search-wrap"><span>⌕</span><input id="championSearch" placeholder="Search champions..." autocomplete="off" /></div>
+            <div class="champion-select-wrap" id="championPicker"><button id="championSelectButton" class="champion-select-button" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="select-spark" aria-hidden="true">✦</span><span id="championSelectLabel">Choose an opposing champion…</span><span class="select-chevron">⌄</span></button><div id="championOptions" class="champion-options" role="listbox"></div></div>
+            <div class="selected-enemy" id="selectedEnemy"></div>
+          </div>
+
+          <div class="signal-panel panel alternatives-panel"><div class="signal-top"><span>OTHER VIABLE PICKS</span><div class="pick-controls" hidden><button type="button" data-step="-1" aria-label="Previous picks" aria-controls="alternativesList">←</button><button type="button" data-step="1" aria-label="Next picks" aria-controls="alternativesList">→</button></div></div><div class="alternatives-intro"><h3 id="signalTitle">Select a matchup</h3><p id="signalText"></p></div><div id="alternativesList" class="alternatives-list"><div class="empty-state"><span>Choose an opponent to compare picks.</span></div></div></div>
+        </section>
+
+        <section class="recommendation panel" id="recommendation">
+          <div class="rec-header"><div><div class="rec-title"><span class="role-tag" id="recRole">TOP</span><h2 id="recHeading">Your recommendation</h2></div><p id="recSubheading">Select an opponent to see your best answer.</p></div><div class="winrate"><span>ESTIMATED WIN RATE</span><strong id="winrateValue">—</strong><small id="winrateDelta">No matchup selected</small></div></div>
+          <div class="rec-body" id="recBody"><div class="empty-state"><div class="empty-icon">⌁</div><strong>Choose a matchup to get started</strong><span>Your champion, runes, items and lane plan will appear here.</span></div></div>
+        </section>
+
+        <section class="account-console">
+          <div class="panel player-panel">
+            <div class="console-head"><div><h2>Summoners profile</h2><p>Rank and recent performance.</p></div><span role="status" id="profileStatus" class="fresh">● READY</span></div>
+          <div class="riot-id-form"><div><label>RIOT ID</label><input id="riotGameName" value="باراك بن لادن" aria-label="Riot ID game name" /></div><span class="hash">#</span><div><label>TAGLINE</label><input id="riotTagLine" value="1111" aria-label="Riot ID tagline" /></div><div><label>REGION</label><select id="riotRegion"><option value="euw1">EUW</option><option value="na1">NA</option><option value="eun1">EUN</option><option value="kr">KR</option><option value="br1">BR</option><option value="jp1">JP</option><option value="ru">RU</option><option value="oc1">OCE</option><option value="me1">ME</option><option value="la2">LAS</option><option value="la1">LAN</option><option value="tr1">TR</option><option value="sg2">SEA</option><option value="tw2">TW</option><option value="vn2">VN</option></select></div><button id="loadProfileBtn" class="sync-btn">SYNC PROFILE</button></div>
+            <div id="playerSummary" class="player-summary empty-console"><span class="console-icon">◎</span><div><strong>Sync your account to view your profile</strong><small>View your ranked queues, champion mastery and recent matches.</small></div></div>
+          <div class="profile-sections">
+          <div class="mastery-panel"><div class="console-head"><div><h2>Top mastery</h2></div></div><div id="masteryList" class="mastery-list"><div class="empty-line">Waiting for profile sync…</div></div></div>
+          <section class="status-panel"><div class="console-head"><h2>Ranked queues</h2></div><div id="competitiveRank" aria-live="polite">Sync a profile to see its rank.</div></section></div></div>
+          <div class="panel matches-panel"><div class="console-head"><div><h2>Recent matches</h2></div><span id="matchesCount" class="fresh">—</span></div><div id="matchesList" class="matches-list"><div class="empty-line">Waiting for profile sync…</div></div></div>
+        </section>
+
+        <footer><span>RUNESMITH ENGINE v0.1</span><span>Data is aggregated from public sources · Not affiliated with Riot Games</span></footer>
+      </main>
+    </div>
+<script src="js/draft/app.js?v=20261127-9"></script>
+<script src="js/shared/rune-tooltip.js?v=20261127-9"></script>
+    <script src="js/draft/live-api.js?v=20261127-9"></script>
+    <script src="js/draft/live-assets.js?v=20261127-9"></script>
+    <script src="js/draft/dashboard.js?v=20261127-9"></script>
+    <script src="js/shared/pwa.js?v=20261120-2"></script>
+  </body>
+</html>
