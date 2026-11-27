@@ -1,22 +1,22 @@
-const CACHE_NAME = 'runesmith-shell-v19';
+const CACHE_NAME = 'runesmith-shell-v24';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/css/styles.css',
-  '/css/styles-extra.css?v=20261127-9',
-  '/js/draft/app.js?v=20261127-9',
-  '/js/draft/live-api.js?v=20261127-9',
-  '/js/draft/live-assets.js?v=20261127-9',
-  '/js/draft/dashboard.js?v=20261127-9',
-  '/js/shared/rune-tooltip.js?v=20261127-9',
+  '/css/styles-extra.css?v=20261128-2',
+  '/js/draft/app.js?v=20261128-2',
+  '/js/draft/live-api.js?v=20261128-2',
+  '/js/draft/live-assets.js?v=20261128-2',
+  '/js/draft/dashboard.js?v=20261128-2',
+  '/js/shared/rune-tooltip.js?v=20261128-2',
   '/js/shared/pwa.js?v=20261120-2',
   '/manifest.webmanifest',
   '/assets/icons/icon.svg',
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',
   '/tft.html',
-  '/js/tft/tft.js?v=20261127-9',
-  '/css/tft.css?v=20261127-9'
+  '/js/tft/tft.js?v=20261128-2',
+  '/css/tft.css?v=20261128-2'
 ];
 
 self.addEventListener('install', event => {
@@ -24,23 +24,16 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('runesmith-shell-') && key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin || new URL(request.url).pathname.startsWith('/api/')) return;
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then(response => {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(new URL(request.url).pathname, copy));
-      return response;
-    }).catch(() => caches.match(new URL(request.url).pathname)));
-    return;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.mode === 'navigate' && ['/', '/index.html', '/tft.html'].includes(url.pathname)) {
+    event.respondWith(fetch(request).catch(() => caches.match(url.pathname)));
+  } else if (APP_SHELL.includes(url.pathname + url.search)) {
+    event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
   }
-  event.respondWith(caches.match(request).then(cached => cached || fetch(request).then(response => {
-    const copy = response.clone();
-    caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
-    return response;
-  })));
 });

@@ -1,26 +1,16 @@
+import { abilityDetails, laneGuide, matchupBoots } from './champion-guide.js';
+import { validateQuery, ipLimiter } from './request-policy.js';
 import { serveStatic } from './static.js';
 import {tftDescriptions,guideRows} from './tft-reference.js';
 import http from 'node:http';
 import { URL } from 'node:url';
-import { readFile } from 'node:fs/promises';
-import { parseEnv } from 'node:util';
-import { watchFile } from 'node:fs';
+import { credentialStore } from './credentials.js';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
-const envFile = path.join(root, '.env');
-let developmentKey = process.env.RIOT_API_KEY_DEV;
-let tftKey = process.env.RIOT_API_KEY_TFT;
-watchFile(envFile, {interval: 2000, persistent: false}, async () => {
-  try {
-    const values = parseEnv(await readFile(envFile, 'utf8'));
-    developmentKey = values.RIOT_API_KEY_DEV;
-    tftKey = values.RIOT_API_KEY_TFT;
-  } catch { /* Keep the last configuration during an atomic file replacement. */ }
-});
+const credentials = credentialStore(root);
 const port = Number(process.env.PORT || 8787);
 const config = {
-  riotKey: process.env.RIOT_API_KEY || '',
   riotRegion: process.env.RIOT_REGION || 'europe',
   ddragonVersion: process.env.DATA_DRAGON_VERSION || 'latest',
   cacheTtl: Number(process.env.DEFAULT_CACHE_TTL_MS || 900000),
@@ -53,6 +43,9 @@ Object.assign(regions, {
   vn2: { regional: 'sea', platform: 'vn2' }
 });
 
+const riotOrigins = new Set(Object.values(regions).flatMap(({regional, platform}) =>
+  [regional, platform].map(scope => 'https://' + scope + '.api.riotgames.com')));
+
 // Bounded in-memory cache: no credentials or raw HTML are stored.
 const cache = new Map();
 const hostGates = new Map();
@@ -78,14 +71,14 @@ function cacheSet(key, data, ttl = config.cacheTtl) {
   cache.set(key, { data, expires: Date.now() + ttl, staleUntil: Date.now() + ttl * 3, lastUsed: Date.now() });
 }
 function retryAfter(response) {
-  const header = Number(response.headers.get('retry-after'));
+  const header = Number(response.headers.get('retry-after') || 1);
   return Number.isFinite(header) ? Math.min(header * 1000, 30000) : 1000;
 }
 async function gate(host, minIntervalMs = 1000) {
   const previous = hostGates.get(host) || 0;
   const wait = Math.max(0, previous + minIntervalMs - Date.now());
+  hostGates.set(host, Date.now() + wait);
   if (wait) await sleep(wait);
-  hostGates.set(host, Date.now());
 }
 async function fetchJson(url, options = {}, { ttl = config.cacheTtl, key = url, retries = 2, background = false } = {}) {
   const cached = cacheGet(key);
@@ -94,28 +87,43 @@ async function fetchJson(url, options = {}, { ttl = config.cacheTtl, key = url, 
     refresh(url, options, { ttl, key, retries, background: true }).catch(() => {});
     return { data: cached.data, cached: true, stale: true };
   }
-  const host = new URL(url).host;
+  if (inFlight.has(key)) return inFlight.get(key);
+  if (inFlight.size >= 64) throw Error('Provider busy');
+  const task = requestProvider(url, options, {ttl, key, retries}).finally(() => inFlight.delete(key));
+  inFlight.set(key, task);
+  return task;
+}
+const inFlight = new Map();
+
+async function requestProvider(url, options, {ttl, key, retries}) {
+  const target = new URL(url);
+  const host = target.host;
+  const { sensitiveValues = [], ...requestOptions } = options;
+  const token = new Headers(requestOptions.headers).get('X-Riot-Token');
+  if (target.protocol !== 'https:' || (token && !riotOrigins.has(target.origin))) throw Error('Invalid provider destination');
   let lastError;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       await gate(host, host.includes('api.riotgames.com') ? 1200 : 2000);
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
-      const response = await fetch(url, { ...options, signal: controller.signal, headers: { accept: 'application/json', 'user-agent': 'Runesmith/0.1 (+respectful-public-data-client)', ...(options.headers || {}) } });
-      clearTimeout(timer);
+      const response = await fetch(url, { ...requestOptions, redirect: 'error', signal: AbortSignal.timeout(8000), headers: { accept: 'application/json', 'user-agent': 'Runesmith/0.1 (+respectful-public-data-client)', ...(options.headers || {}) } });
       if (response.status === 429) { await sleep(retryAfter(response)); continue; }
       if (!response.ok) { const error = new Error(`${response.status} from ${host}`); error.status = response.status; error.host = host; throw error; }
-      const data = await response.json();
+      const raw = await response.text();
+      const secrets = [...credentials.values(), token, ...sensitiveValues];
+      if (secrets.some(secret => secret && raw.includes(secret))) throw Error('Invalid provider response');
+      const data = JSON.parse(raw);
+      const normalized = JSON.stringify(data);
+      if (secrets.some(secret => secret && normalized.includes(secret))) throw Error('Invalid provider response');
       cacheSet(key, data, ttl);
       return { data, cached: false };
-    } catch (error) { lastError = error; if (attempt < retries) await sleep(400 * (attempt + 1)); }
+    } catch (error) { lastError = error; if (error.status >= 400 && error.status < 500) throw error; if (attempt < retries) await sleep(400 * (attempt + 1)); }
   }
   throw lastError || new Error(`Unable to fetch ${host}`);
 }
 async function refresh(url, options, meta) { await fetchJson(url, options, meta); }
 function regionInfo(region = config.riotRegion) { const code = String(region).toLowerCase(); if (code === 'sg2') return regions.sea; if (!Object.hasOwn(regions, code)) throw new Error('Unknown Riot region'); return regions[code]; }
 async function riotRequest(region, apiPath, { ttl = config.cacheTtl, key = apiPath, tft = apiPath.startsWith('/tft/') } = {}) {
-  const token = tft ? tftKey || developmentKey || config.riotKey : config.riotKey || developmentKey;
+  const token = credentials.key(tft);
   if (!token) throw new Error('Riot API key is not configured');
   const info = regionInfo(region);
   const scope = apiPath.startsWith('/lol/match/') || apiPath.startsWith('/tft/match/') || apiPath.startsWith('/riot/account/') ? info.regional : info.platform;
@@ -124,10 +132,10 @@ async function riotRequest(region, apiPath, { ttl = config.cacheTtl, key = apiPa
   return result.data;
 }
 
-const sourceStatus = () => ({ riot: Boolean(config.riotKey), externalScrapers: config.allowScrapers, cacheEntries: cache.size });
+const sourceStatus = () => ({ riot: Boolean(credentials.key()), tft: Boolean(credentials.key(true)), externalScrapers: config.allowScrapers, cacheEntries: cache.size });
 function normalizedRecommendation({ role, enemy, sourceRows }) {
   const rows = sourceRows.filter(row => row && row.champion && row.winRate).sort((a, b) => b.winRate - a.winRate);
-  const top = rows[0] || { champion: role === 'TOP' ? 'Camille' : 'Ahri', winRate: 0.578, games: 0, items: [], runes: [], advice: 'Selecciona una respuesta estable y juega alrededor de la ventana de cooldown del rival.' };
+  const top = rows.filter(r => r.champion.toLowerCase() !== enemy.toLowerCase())[0] || { champion: (role === 'TOP' ? ['Camille','Ornn'] : ['Ahri','Syndra']).find(name => name.toLowerCase() !== enemy.toLowerCase()), winRate: 0.578, games: 0, items: [], runes: [], advice: 'Selecciona una respuesta estable y juega alrededor de la ventana de cooldown del rival.' };
   return { role, enemy, champion: top.champion, winRate: `${(top.winRate * 100).toFixed(1)}%`, delta: top.delta || '+0.0%', items: top.items || top.coreItems || [], coreItems: top.coreItems || top.items || [], startingItems: top.startingItems || [], postCoreItems: top.postCoreItems || [], situationalItems: top.situationalItems || [], boots: top.boots || [], runes: top.runes || [], runeSelections: top.runeSelections || top.rune_selections || null, runeStyles: top.runeStyles || [], summonerSpells: top.summonerSpells || [], advice: top.advice || '', games: top.games || 0, sources: [...new Set((sourceRows || []).map(row => row.source).filter(Boolean))], generatedAt: new Date().toISOString() };
 }
 
@@ -157,7 +165,10 @@ async function ddragonChampion(name) {
   if (!key) throw new Error('champion_required');
   const result = await fetchJson(`https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/champion/${encodeURIComponent(key)}.json`, {}, { key: `ddragon:${version}:champion:${key}`, ttl: 86400000 });
   const champion = Object.values(result.data.data || {})[0];
-  return { name: champion.name, spells: (champion.spells || []).map(spell => ({ id: spell.id, name: spell.name, description: spell.description, image: `https://ddragon.leagueoflegends.com/cdn/${version}/img/spell/${spell.image.full}` })) };
+  return { name: champion.name, range:champion.stats.attackrange, tags:champion.tags || [],
+    allyTips:champion.allytips || [], enemyTips:champion.enemytips || [],
+    passive:{name:champion.passive.name, ...abilityDetails(champion.passive), image:`https://ddragon.leagueoflegends.com/cdn/${version}/img/passive/${champion.passive.image.full}`},
+    spells: (champion.spells || []).map(spell => ({ id: spell.id, name: spell.name, ...abilityDetails(spell,champion.partype), image: `https://ddragon.leagueoflegends.com/cdn/${version}/img/spell/${spell.image.full}` })) };
 }
 async function gameAssets() {
   const version = await ddragonVersion();
@@ -177,12 +188,10 @@ async function gameAssets() {
   };
 }
 async function riotSummoner(region, name) {
-  if (!(config.riotKey || developmentKey)) throw new Error('RIOT_API_KEY is not configured');
   const platform = regionInfo(region).platform;
-  const encoded = encodeURIComponent(name);
-  const url = `https://${platform}.api.riotgames.com/lol/summoner/v4/summoners/by-name/${encoded}`;
-  const result = await fetchJson(url, { headers: { 'X-Riot-Token': config.riotKey || developmentKey } }, { key: `riot:summoner:${platform}:${name}`, ttl: 300000 });
-  return { id: result.data.id, accountId: result.data.accountId, puuid: result.data.puuid, name: result.data.name, level: result.data.summonerLevel, platform };
+  const data = await riotRequest(region, '/lol/summoner/v4/summoners/by-name/' + encodeURIComponent(name), {ttl:300000});
+  return { id:data.id, accountId:data.accountId, puuid:data.puuid, name:data.name, level:data.summonerLevel, platform };
+
 }
 async function riotAccount(region, gameName, tagLine, tft = false) {
   return riotRequest(region, `/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`, { ttl: 900000, tft, key: `account:${gameName}:${tagLine}` });
@@ -206,7 +215,7 @@ async function playerProfile(region, gameName, tagLine) {
     leagues: value(results[0]),
     mastery: value(results[1]),
     challenges: results[2].status === 'fulfilled' ? results[2].value : null,
-    serviceErrors: results.map((result, index) => result.status === 'rejected' ? ({ service: ['league', 'mastery', 'challenges'][index], status: result.reason?.status || 500, message: result.reason?.message || 'Riot service unavailable' }) : null).filter(Boolean)
+    serviceErrors: results.map((result, index) => result.status === 'rejected' ? ({ service: ['league', 'mastery', 'challenges'][index], status: result.reason?.status || 500, message: 'Riot service unavailable' }) : null).filter(Boolean)
   };
 }
 async function matchIds(region, puuid, count = 20) {
@@ -236,7 +245,7 @@ async function tftTierlist() {
   try {
     const endpoint = new URL(process.env.TFT_SCRAPER_ENDPOINT);
     if (!(await allowedByRobots(endpoint))) return { rows: tftTierlistFallback, source: 'fallback' };
-    const result = await fetchJson(endpoint.toString(), {}, { key: 'tft-tierlist', ttl: 1800000 });
+    const result = await fetchJson(endpoint.toString(), {sensitiveValues:[endpoint.username,endpoint.password,...new URL(process.env.TFT_SCRAPER_ENDPOINT).searchParams.values()]}, { key: 'tft-tierlist', ttl: 1800000 });
     const rows = Array.isArray(result.data) ? result.data : result.data?.comps || result.data?.data || [];
     return { rows: rows.length ? rows : tftTierlistFallback, source: rows.length ? 'authorized-scraper' : 'fallback' };
   } catch { return { rows: tftTierlistFallback, source: 'fallback' }; }
@@ -408,9 +417,9 @@ async function externalRows(role, enemy) {
     const endpoint = new URL(source.endpoint); endpoint.searchParams.set('role', role); endpoint.searchParams.set('enemy', enemy);
     if (!(await allowedByRobots(endpoint))) continue;
     try {
-      const result = await fetchJson(endpoint.toString(), {}, { key: `${source.name}:${role}:${enemy}`, ttl: 1800000 });
+      const result = await fetchJson(endpoint.toString(), {sensitiveValues:[endpoint.username,endpoint.password,...new URL(source.endpoint).searchParams.values()]}, { key: `${source.name}:${role}:${enemy}`, ttl: 1800000 });
       rows.push(...normalizeSourceRows(result.data, source.name));
-    } catch (error) { console.warn(`[${source.name}] skipped: ${error.message}`); }
+    } catch (error) { console.warn(`[${source.name}] unavailable`); }
   }
   return rows;
 }
@@ -447,7 +456,7 @@ async function championLoadout(champion, lane) {
     itemGroups[stage] = (payload.data?.[key] || []).filter(r => r.ids?.length && r.play > 0)
       .map(r => ({ids:r.ids, games:r.play, rate:r.win/r.play})).sort((a,b) => b.games-a.games);
   }
-  return {itemGroups, runePage:builds[0], spells:[...spells.values()].sort((a,b)=>b.games-a.games)};
+  return {itemGroups, skillOrder:(payload.data?.skills || []).sort((a,b)=>b.play-a.play)[0]?.order, runePage:builds[0], spells:[...spells.values()].sort((a,b)=>b.games-a.games)};
 }
 
 async function observedBuild(champion, role) {
@@ -540,10 +549,10 @@ async function runAutomation(reason = 'interval') {
     for (const role of config.autoRoles) {
       for (const enemy of config.autoEnemies) {
         try { await refreshRecommendation(role, enemy); refreshed++; }
-        catch (error) { automation.errors.push(`${role}/${enemy}: ${error.message}`); }
+        catch (error) { automation.errors.push(`recommendation unavailable`); }
       }
     }
-  } catch (error) { automation.errors.push(`champions: ${error.message}`); }
+  } catch (error) { automation.errors.push(`catalog unavailable`); }
   automation.refreshed = refreshed;
   automation.lastRun = new Date().toISOString();
   automation.nextRun = new Date(Date.now() + config.autoRefreshInterval).toISOString();
@@ -555,11 +564,12 @@ function normalizeSourceRows(payload, source) {
   return list.map(row => ({ source, champion: row.champion || row.name, winRate: Number(row.winRate ?? row.win_rate ?? 0), games: Number(row.games ?? row.sampleSize ?? 0), items: row.items || row.coreItems || row.core_items || [], coreItems: row.coreItems || row.core_items || row.items || [], startingItems: row.startingItems || row.starting_items || [], postCoreItems: row.postCoreItems || row.post_core_items || row.postCore || [], situationalItems: row.situationalItems || row.situational_items || row.situational || [], boots: row.boots || row.bootsOptions || [], runes: row.runes || [], runeSelections: row.runeSelections || row.rune_selections || null, runeStyles: row.runeStyles || row.rune_styles || [], summonerSpells: row.summonerSpells || row.summoner_spells || row.spells || [], advice: row.advice || row.lanePlan || '', delta: row.delta || row.edge }));
 }
 async function allowedByRobots(url) {
+  if (url.protocol !== 'https:' || url.username || url.password) return false;
   const origin = url.origin, cached = robotsCache.get(origin);
   if (cached && cached.expires > Date.now()) return cached.allowed;
   try {
     await gate(url.host, 5000);
-    const response = await fetch(`${origin}/robots.txt`, { headers: { 'user-agent': 'Runesmith/0.1 (+respectful-public-data-client)' } });
+    const response = await fetch(`${origin}/robots.txt`, { redirect:'error', signal:AbortSignal.timeout(8000), headers: { 'user-agent': 'Runesmith/0.1 (+respectful-public-data-client)' } });
     if (!response.ok) { robotsCache.set(origin, { allowed: false, expires: Date.now() + 3600000 }); return false; }
     const text = await response.text();
     const blocked = text.split(/\r?\n/).some(line => /^\s*disallow:\s*\/\s*$/i.test(line));
@@ -568,22 +578,63 @@ async function allowedByRobots(url) {
   } catch { return false; }
 }
 
-function json(res, status, body) { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify(body)); }
+function json(res, status, body) {
+  let payload = JSON.stringify(body);
+  if (credentials.values().some(secret => secret && payload.includes(secret))) {
+    status = 502;
+    payload = '{"error":"invalid_provider_response"}';
+  }
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(payload);
+}
 function sameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true;
   if (process.env.PUBLIC_ORIGIN) return origin === process.env.PUBLIC_ORIGIN;
   return [`http://localhost:${port}`, `http://127.0.0.1:${port}`].includes(origin);
 }
+const allowRequest = ipLimiter(Math.max(1, Number(process.env.API_REQUESTS_PER_MINUTE) || 120));
 async function handler(req, res) {
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://opgg-static.akamaized.net; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (req.url.length > 2048) return json(res,414,{error:'url_too_long'});
+  if (req.method !== 'GET' || req.headers['transfer-encoding'] || Number(req.headers['content-length']) > 0) return json(res,405,{error:'get_only'});
+  if (req.headers['sec-fetch-site'] === 'cross-site' && req.url.startsWith('/api/')) return json(res,403,{error:'origin_not_allowed'});
   if (!sameOrigin(req)) return json(res, 403, { error: 'origin_not_allowed' });
+  if (!req.url.startsWith('/') || req.url.startsWith('//')) return json(res,400,{error:'invalid_path'});
+  let pathname;
+  try { pathname = decodeURIComponent(req.url.split('?')[0]); } catch { return json(res,400,{error:'invalid_path'}); }
+  if (pathname.includes('\\') || pathname.split('/').some(segment=>segment.startsWith('.') || segment==='package.json')) return json(res,404,{error:'not_found'});
   const url = new URL(req.url, `http://localhost:${port}`);
   if (req.method === 'GET' && url.pathname === '/') return serveStatic('index.html', res);
   if (req.method === 'GET' && !url.pathname.startsWith('/api/')) return serveStatic(url.pathname.slice(1), res);
+  if (!allowRequest(req.socket.remoteAddress)) {
+    res.setHeader('Retry-After','60');
+    return json(res,429,{error:'rate_limited'});
+  }
+  const invalid = validateQuery(url, regions);
+  if (invalid) return json(res,invalid,{error:invalid === 404 ? 'not_found' : 'invalid_parameters'});
+  if (['/api/item-build','/api/counter-picks','/api/recommendation','/api/champion-abilities'].includes(url.pathname)) {
+    const names = ['name','champion','enemy'].filter(k => url.searchParams.has(k));
+    const required = {'/api/item-build':['champion','role'],'/api/counter-picks':['enemy','role'],'/api/champion-abilities':['name']};
+    if (required[url.pathname]?.some(key=>!url.searchParams.get(key))) return json(res,400,{error:'missing_parameters'});
+    if (names.length) {
+      let roster;
+      try { roster = await riotChampions(); } catch { return json(res,503,{error:'catalog_unavailable'}); }
+      for (const key of names) {
+        const term = url.searchParams.get(key).toLowerCase();
+        const found = roster.find(c => [c.id,c.name].some(v => v.toLowerCase() === term));
+        if (!found) return json(res,400,{error:'unknown_champion'});
+        url.searchParams.set(key,key === 'name' ? found.id : found.name);
+      }
+    }
+    if (url.searchParams.has('role')) url.searchParams.set('role',url.searchParams.get('role').toUpperCase());
+  }
   if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { ok: true, ...sourceStatus() });
   if (req.method === 'GET' && url.pathname === '/api/automation/status') return json(res, 200, { ...automation, intervalMs: config.autoRefreshInterval, roles: config.autoRoles, enemies: config.autoEnemies });
   if (req.method === 'GET' && url.pathname === '/api/champions') {
-    try { return json(res, 200, { data: await riotChampions(), source: 'data-dragon' }); } catch (error) { return json(res, 502, { error: 'riot_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await riotChampions(), source: 'data-dragon' }); } catch (error) { return json(res, 502, { error: 'riot_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/patch') {
     try {
@@ -594,57 +645,69 @@ async function handler(req, res) {
     } catch { return json(res, 502, {message:'Current patch unavailable'}); }
   }
   if (req.method === 'GET' && url.pathname === '/api/assets') {
-    try { return json(res, 200, { data: await gameAssets(), source: 'data-dragon' }); } catch (error) { return json(res, 502, { error: 'assets_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await gameAssets(), source: 'data-dragon' }); } catch (error) { return json(res, 502, { error: 'assets_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/champion-abilities') {
-    try { return json(res, 200, { data: await ddragonChampion(url.searchParams.get('name')), source: 'data-dragon' }); } catch (error) { return json(res, 502, { error: 'champion_abilities_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await ddragonChampion(url.searchParams.get('name')), source: 'data-dragon' }); } catch (error) { return json(res, 502, { error: 'champion_abilities_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/summoner') {
     const name = url.searchParams.get('name'), region = url.searchParams.get('region') || config.riotRegion;
     if (!name) return json(res, 400, { error: 'name_required' });
-    try { return json(res, 200, { data: await riotSummoner(region, name), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'riot_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await riotSummoner(region, name), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'riot_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/player') {
     const gameName = url.searchParams.get('gameName'), tagLine = url.searchParams.get('tagLine'), region = url.searchParams.get('region') || config.riotRegion;
     if (!gameName || !tagLine) return json(res, 400, { error: 'gameName_and_tagLine_required' });
-    try { return json(res, 200, { data: await playerProfile(region, gameName, tagLine), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'player_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await playerProfile(region, gameName, tagLine), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'player_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/matches') {
     const puuid = url.searchParams.get('puuid'), region = url.searchParams.get('region') || config.riotRegion;
     if (!puuid) return json(res, 400, { error: 'puuid_required' });
-    try { const ids = await matchIds(region, puuid, url.searchParams.get('count')); return json(res, 200, { data: ids, source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'matches_unavailable', message: error.message }); }
+    try { const ids = await matchIds(region, puuid, url.searchParams.get('count')); return json(res, 200, { data: ids, source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'matches_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname.startsWith('/api/matches/')) {
     const matchId = decodeURIComponent(url.pathname.slice('/api/matches/'.length)), region = url.searchParams.get('region') || config.riotRegion;
-    try { return json(res, 200, { data: await matchDetail(region, matchId), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'match_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await matchDetail(region, matchId), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'match_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/mastery') {
     const puuid = url.searchParams.get('puuid'), region = url.searchParams.get('region') || config.riotRegion;
     if (!puuid) return json(res, 400, { error: 'puuid_required' });
-    try { return json(res, 200, { data: await topMastery(region, puuid, url.searchParams.get('count')), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'mastery_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await topMastery(region, puuid, url.searchParams.get('count')), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'mastery_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/live') {
     const summonerId = url.searchParams.get('summonerId'), region = url.searchParams.get('region') || config.riotRegion;
     if (!summonerId) return json(res, 400, { error: 'summonerId_required' });
-    try { return json(res, 200, { data: await activeGame(region, summonerId), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'live_game_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await activeGame(region, summonerId), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'live_game_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/league/entries') {
     const region = url.searchParams.get('region') || config.riotRegion;
-    try { return json(res, 200, { data: await leagueEntries(region, url.searchParams.get('queue') || 'RANKED_SOLO_5x5', url.searchParams.get('tier') || 'DIAMOND', url.searchParams.get('division') || 'I', url.searchParams.get('page')), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'league_entries_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await leagueEntries(region, url.searchParams.get('queue') || 'RANKED_SOLO_5x5', url.searchParams.get('tier') || 'DIAMOND', url.searchParams.get('division') || 'I', url.searchParams.get('page')), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'league_entries_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/status') {
-    try { return json(res, 200, { data: await platformStatus(url.searchParams.get('region') || config.riotRegion), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'status_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await platformStatus(url.searchParams.get('region') || config.riotRegion), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'status_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/rotations') {
-    try { return json(res, 200, { data: await championRotations(url.searchParams.get('region') || config.riotRegion), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'rotations_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await championRotations(url.searchParams.get('region') || config.riotRegion), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'rotations_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/clash/player') {
     const puuid = url.searchParams.get('puuid');
     if (!puuid) return json(res, 400, { error: 'puuid_required' });
-    try { return json(res, 200, { data: await clashPlayer(url.searchParams.get('region') || config.riotRegion, puuid), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'clash_unavailable', message: error.message }); }
+    try { return json(res, 200, { data: await clashPlayer(url.searchParams.get('region') || config.riotRegion, puuid), source: 'riot-api' }); } catch (error) { return json(res, 502, { error: 'clash_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/item-build') {
-    try { return json(res, 200, await observedBuild(url.searchParams.get('champion') || '', url.searchParams.get('role'))); }
+    try {
+      const build = await observedBuild(url.searchParams.get('champion') || '', url.searchParams.get('role'));
+      const enemy = url.searchParams.get('enemy');
+      let bootsRecommendation = null;
+      if (enemy) {
+        const roster = await riotChampions();
+        const opponent = await ddragonChampion(roster.find(c => c.name === enemy).id);
+        const suggestion = matchupBoots(opponent);
+        const catalog = await ddragonJson('item.json');
+        if (suggestion && catalog.data[suggestion.id]) bootsRecommendation = suggestion;
+      }
+      return json(res, 200, {...build, bootsRecommendation});
+    }
     catch { return json(res, 502, {message:'Item statistics unavailable'}); }
   }
   if (req.method === 'GET' && url.pathname === '/api/counter-picks') {
@@ -653,13 +716,23 @@ async function handler(req, res) {
   }
   if (req.method === 'GET' && url.pathname === '/api/recommendation') {
     const role = (url.searchParams.get('role') || 'TOP').toUpperCase(), enemy = url.searchParams.get('enemy');
+    const champion = url.searchParams.get('champion');
+    if (champion) {
+      if (champion === enemy) return json(res,400,{error:'choose_different_champions'});
+      try {
+        const roster = await riotChampions();
+        const details = name => ddragonChampion(roster.find(c => c.name === name).id);
+        const [own, opponent] = await Promise.all([details(champion), enemy ? details(enemy) : null]);
+        return json(res,200,{data:{champion,role,enemy,guide:laneGuide(own,opponent,role)}});
+      } catch { return json(res,503,{error:'guide_unavailable'}); }
+    }
     if (!['TOP','JUNGLE','MID','ADC','SUPPORT'].includes(role) || !enemy) return json(res, 400, { error: 'role_and_enemy_required' });
     try {
       const key = `recommendation:${role}:${enemy.toLowerCase()}`;
       const cached = cacheGet(key);
       const data = cached && cached.expires > Date.now() ? cached.data : await refreshRecommendation(role, enemy);
       return json(res, 200, { data, meta: { ...sourceStatus(), cache: Boolean(cached), externalRows: data.sources?.length || 0 } });
-    } catch (error) { return json(res, 502, { error: 'sources_unavailable', message: error.message }); }
+    } catch (error) { return json(res, 502, { error: 'sources_unavailable', message: 'Data provider unavailable' }); }
   }
   if (req.method === 'GET' && url.pathname === '/api/tft/composition-rates') {
     try { return json(res,200,await compositionRates()); }
@@ -673,13 +746,24 @@ async function handler(req, res) {
     const gameName = url.searchParams.get('gameName'), tagLine = url.searchParams.get('tagLine'), region = url.searchParams.get('region') || config.riotRegion;
     if (!gameName || !tagLine) return json(res, 400, { error: 'gameName_and_tagLine_required' });
     try { return json(res, 200, { data: await tftProfile(region, gameName, tagLine), source: 'riot-tft-api' }); }
-    catch (error) { return json(res, 502, { error: 'tft_unavailable', message: error.message }); }
+    catch (error) { return json(res, 502, { error: 'tft_unavailable', message: 'Data provider unavailable' }); }
   }
   return json(res, 404, { error: 'not_found' });
 }
-const server = http.createServer((req, res) => handler(req, res).catch(error => json(res, 500, { error: 'internal_error', message: error.message })));
+let activeRequests = 0;
+const server = http.createServer(async (req, res) => {
+  if (activeRequests >= 64) {
+    res.setHeader('Retry-After', '5');
+    return json(res, 503, {error:'server_busy'});
+  }
+  activeRequests++;
+  try { await handler(req, res); }
+  catch { if (!res.headersSent) json(res, 500, {error:'internal_error', message:'Data provider unavailable'}); }
+  finally { activeRequests--; }
+});
 server.listen(port, () => {
-  console.log(`Runesmith API listening on http://localhost:${port}`);
+  if (!credentials.key() && !credentials.key(true)) console.log('Data Dragon mode: player services require server credentials.');
+  console.log(`Runesmith API listening on http://localhost:${server.address().port}`);
   if (automation.enabled) {
     runAutomation('startup');
     const timer = setInterval(() => runAutomation('interval'), config.autoRefreshInterval);

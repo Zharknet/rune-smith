@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="css/styles.css" />
-    <link rel="stylesheet" href="css/styles-extra.css?v=20261127-9" />
+    <link rel="stylesheet" href="css/styles-extra.css?v=20261128-2" />
   </head>
   <body>
     <div class="app-shell">
@@ -32,9 +32,13 @@
         <header class="topbar"><div><span class="eyebrow">DRAFT ADVISOR / RANKED SOLO</span><h1>Your next match, <em>solved.</em></h1></div><div class="topbar-actions"><div class="patch-pill"><span class="pulse"></span> LIVE DATA <b id="patchVersion">PATCH —</b></div><button id="refreshAllBtn" class="refresh-btn">↻ Sync account</button></div></header>
         <section class="hero-grid">
           <div class="draft-panel panel">
-            <div class="panel-heading"><div><h2>Build your matchup</h2><p>Choose your role and opposing champion.</p></div><button id="resetBtn" class="text-btn">Reset draft ↺</button></div>
+            <div class="panel-heading"><div><h2>Build your matchup</h2><p>Choose your role, then your champion, an opponent, or both.</p></div><button id="resetBtn" class="text-btn">Reset draft ↺</button></div>
             <div class="role-row" id="roleRow"></div>
-            <div class="field-label">OPPOSING CHAMPION</div>
+            <div class="draft-targets" aria-label="Champion selection">
+              <button type="button" id="pickEnemy" aria-pressed="true">Opponent</button>
+              <button type="button" id="pickOwn" aria-pressed="false">My champion</button>
+              <button type="button" class="text-btn" id="clearPick" hidden>Clear selection</button>
+            </div>
             <div class="search-wrap"><span>⌕</span><input id="championSearch" placeholder="Search champions..." autocomplete="off" /></div>
             <div class="champion-select-wrap" id="championPicker"><button id="championSelectButton" class="champion-select-button" type="button" aria-haspopup="listbox" aria-expanded="false"><span class="select-spark" aria-hidden="true">✦</span><span id="championSelectLabel">Choose an opposing champion…</span><span class="select-chevron">⌄</span></button><div id="championOptions" class="champion-options" role="listbox"></div></div>
             <div class="selected-enemy" id="selectedEnemy"></div>
@@ -51,7 +55,7 @@
         <section class="account-console">
           <div class="panel player-panel">
             <div class="console-head"><div><h2>Summoners profile</h2><p>Rank and recent performance.</p></div><span role="status" id="profileStatus" class="fresh">● READY</span></div>
-          <div class="riot-id-form"><div><label>RIOT ID</label><input id="riotGameName" value="باراك بن لادن" aria-label="Riot ID game name" /></div><span class="hash">#</span><div><label>TAGLINE</label><input id="riotTagLine" value="1111" aria-label="Riot ID tagline" /></div><div><label>REGION</label><select id="riotRegion"><option value="euw1">EUW</option><option value="na1">NA</option><option value="eun1">EUN</option><option value="kr">KR</option><option value="br1">BR</option><option value="jp1">JP</option><option value="ru">RU</option><option value="oc1">OCE</option><option value="me1">ME</option><option value="la2">LAS</option><option value="la1">LAN</option><option value="tr1">TR</option><option value="sg2">SEA</option><option value="tw2">TW</option><option value="vn2">VN</option></select></div><button id="loadProfileBtn" class="sync-btn">SYNC PROFILE</button></div>
+          <div class="riot-id-form"><div><label>RIOT ID</label><input id="riotGameName" aria-label="Riot ID game name" /></div><span class="hash">#</span><div><label>TAGLINE</label><input id="riotTagLine" aria-label="Riot ID tagline" /></div><div><label>REGION</label><select id="riotRegion"><option value="euw1">EUW</option><option value="na1">NA</option><option value="eun1">EUN</option><option value="kr">KR</option><option value="br1">BR</option><option value="jp1">JP</option><option value="ru">RU</option><option value="oc1">OCE</option><option value="me1">ME</option><option value="la2">LAS</option><option value="la1">LAN</option><option value="tr1">TR</option><option value="sg2">SEA</option><option value="tw2">TW</option><option value="vn2">VN</option></select></div><button id="loadProfileBtn" class="sync-btn">SYNC PROFILE</button></div>
             <div id="playerSummary" class="player-summary empty-console"><span class="console-icon">◎</span><div><strong>Sync your account to view your profile</strong><small>View your ranked queues, champion mastery and recent matches.</small></div></div>
           <div class="profile-sections">
           <div class="mastery-panel"><div class="console-head"><div><h2>Top mastery</h2></div></div><div id="masteryList" class="mastery-list"><div class="empty-line">Waiting for profile sync…</div></div></div>
@@ -62,11 +66,11 @@
         <footer><span>RUNESMITH ENGINE v0.1</span><span>Data is aggregated from public sources · Not affiliated with Riot Games</span></footer>
       </main>
     </div>
-<script src="js/draft/app.js?v=20261127-9"></script>
-<script src="js/shared/rune-tooltip.js?v=20261127-9"></script>
-    <script src="js/draft/live-api.js?v=20261127-9"></script>
-    <script src="js/draft/live-assets.js?v=20261127-9"></script>
-    <script src="js/draft/dashboard.js?v=20261127-9"></script>
+<script src="js/draft/app.js?v=20261128-2"></script>
+<script src="js/shared/rune-tooltip.js?v=20261128-2"></script>
+    <script src="js/draft/live-api.js?v=20261128-2"></script>
+    <script src="js/draft/live-assets.js?v=20261128-2"></script>
+    <script src="js/draft/dashboard.js?v=20261128-2"></script>
     <script src="js/shared/pwa.js?v=20261120-2"></script>
   </body>
 </html>

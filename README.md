@@ -52,3 +52,20 @@ La automatización de consultas se activa con `AUTO_REFRESH_ENABLED=true`. Al ar
 ## Abrir
 
 Ejecuta `npm start` desde la raíz y abre [Draft Advisor](http://localhost:8787/) o [TFT Explorer](http://localhost:8787/tft.html). Para reiniciar el servidor automáticamente al editar su código, usa `npm run dev`.
+
+## Selección de campeón y pruebas
+
+Elige el rol y usa los controles **My champion** y **Opponent** para indicar a quién se aplica el buscador. **Clear selection** borra solo la selección activa. El atajo Ctrl+K o ⌘K enfoca ese buscador.
+
+| Prueba manual | Resultado esperado |
+| --- | --- |
+| Selecciona únicamente un rival | Aparecen alternativas del rol. Las flechas, el arrastre horizontal y la selección por teclado funcionan. |
+| Arrastra una tarjeta con el ratón o el dedo, luego haz clic sin arrastrar | El arrastre desplaza la lista. Solo el clic selecciona el campeón. Un gesto vertical permite desplazar la página en móvil. |
+| Elige únicamente **My champion**, por ejemplo Ahri en mid | Se muestran la guía general, la compra, las botas, las runas, los hechizos y las habilidades. |
+| Añade Zed como rival y después bórralo | Se muestran consejos sobre Zed, y después vuelve la guía general. El selector excluye al campeón ya elegido en el otro lado. |
+| Cambia rápidamente de campeón y de rol durante la carga | La última selección determina la guía visible. |
+| Enfoca, toca o pasa el ratón por una habilidad | Aparecen su ficha, tiempos y escalados publicados. Escape la cierra. La pasiva tiene su propio control. |
+
+La guía combina consejos de Data Dragon con pautas por alcance, clase y tipo de daño. Las estadísticas de las builds corresponden al campeón y rol. Las pautas de matchup son orientativas. Cuando Data Dragon omite un coeficiente, la ficha lo marca como no publicado. Los perfiles locales sirven como sugerencias cuando faltan estadísticas externas.
+
+`GET /api/recommendation?role=MID&champion=Ahri` devuelve la guía propia. Añade `&enemy=Zed` para la guía de enfrentamiento. La consulta solo con `enemy` conserva el contrato anterior. Ejecuta `npm test` para comprobar el aislamiento de los archivos privados, el límite por cliente y la resolución de variables de habilidades.

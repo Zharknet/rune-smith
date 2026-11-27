@@ -6,11 +6,12 @@ GitHub almacena el código. Render ejecuta el servidor Node.js que entrega las p
 
 1. En GitHub, comprueba que la rama que quieres desplegar contiene `package.json`, `server/` y `public/` en la raíz.
 2. En el panel de Render, elige **New → Web Service**, conecta tu cuenta de GitHub y concede acceso al repositorio de Runesmith.
-3. Selecciona el repositorio y la rama que contiene el commit **Runesmith v0.1**. Deja vacío **Root Directory** si los archivos están en la raíz.
+3. Selecciona el repositorio y la rama que contiene el commit **Runesmith v0.1**. Para la estructura actual de Runesmith, deja **Root Directory vacío**. Render usará la raíz del repositorio, donde está `package.json`, y desde ella podrá acceder a todas las subcarpetas, incluidas `server/` y `public/`. El comando `npm start` ejecuta `server/server.js` desde esa raíz.
 4. Elige un nombre disponible y revisa el plan y su coste antes de crear el servicio.
 
 | Campo de Render | Valor |
 | --- | --- |
+| Root Directory | Vacío |
 | Language | Node |
 | Build Command | `node --check server/server.js` |
 | Start Command | `npm start` |
@@ -49,3 +50,21 @@ Render proporciona `PORT` automáticamente. Pulsa **Deploy Web Service**. Cuando
 4. Si la opción no aparece, abre la URL directamente en una ventana normal y comprueba que `/manifest.webmanifest`, `/sw.js` y `/assets/icons/icon-512.png` responden correctamente.
 
 La instalación conserva la interfaz en el equipo. Los perfiles, las partidas y las recomendaciones en directo requieren conexión al servidor. Para actualizar la aplicación, sube los cambios a la rama conectada y espera al despliegue. Al modificar los archivos precargados, incrementa la versión de caché en `public/sw.js`. [Instalación de aplicaciones web progresivas](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
+
+## Credenciales de Riot y cuota
+
+Para un servicio público, registra el producto en el panel de Riot y solicita acceso de producción para cada juego e integración que necesites. Una clave de desarrollo tiene límites bajos y caduca cada 24 horas. Guardarla en una variable del hosting mantiene la configuración entre despliegues, pero su validez sigue dependiendo de Riot. Si una clave se compartió en un chat, código, logs o historial de Git, rótala en Riot y actualiza el secreto del servicio. [Tipos de clave y registro de productos](https://developer.riotgames.com/docs/portal)
+
+En **Environment** de Render configura las claves de producción. Reserva `RIOT_API_KEY_DEV` para pruebas privadas. Tras un cambio en las variables del panel, aplica los cambios y reinicia el servicio. El catálogo y las habilidades de Data Dragon pueden consultarse sin clave; los perfiles y las partidas requieren credenciales válidas. El navegador solo necesita el Riot ID del jugador.
+
+`API_REQUESTS_PER_MINUTE` limita las peticiones a la API por dirección de conexión y por instancia (120 por defecto). Cuando se supera, el servidor devuelve HTTP 429 con `Retry-After`. Si un proxy concentra varias conexiones bajo la misma dirección, comparten el límite. Para límites individuales en varias réplicas, aplícalos también en el proxy o servicio de entrada. Configura `PUBLIC_ORIGIN` como se indica arriba. El control de origen complementa el límite de cuota; el acceso público permite consultas desde clientes que no sean navegadores.
+
+### Claves privadas del servicio
+
+Puedes inyectar las claves como variables del proceso o montarlas desde el gestor de secretos del alojamiento. Configura la ruta absoluta en RIOT_API_KEY_FILE para League, RIOT_API_KEY_TFT_FILE para TFT o RIOT_API_KEY_DEV_FILE para desarrollo. Cada archivo debe estar fuera del proyecto, contener únicamente la clave y ser de solo lectura para la cuenta del servidor.
+
+El archivo configurado tiene prioridad. La siguiente consulta recoge una sustitución tras un máximo de dos segundos de caché. Si el montaje específico de un juego desaparece, sus nuevas consultas autenticadas quedan bloqueadas hasta recuperarlo. Para rotar una variable del proceso, reinicia el servicio. Configura las credenciales únicamente en el servicio que ejecuta Node. La web y la aplicación instalable llaman a las rutas del servidor.
+
+Restringe el acceso administrativo al alojamiento. Si despliegas varias instancias, aplica también un límite de peticiones compartido en el proxy de entrada.
+
+En producción configura NODE_ENV=production e inyecta una credencial específica para cada juego mediante el panel o un montaje privado. El servidor reserva la clave temporal compartida para desarrollo.

@@ -125,14 +125,14 @@ input:is(:autofill, :-webkit-autofill) { box-shadow:0 0 0 1000px #0c1727 inset; 
 .panel .rune-pick{height:auto}
 .panel .detail-heading small,.panel .pick-card small,.queue-label,.winrate small,.rec-header p,.alternatives-list small{font-size:12px}
 
-.path-strip{display:grid;grid-template-columns:repeat(5,minmax(165px,1fr));overflow-x:auto;gap:10px}
+.path-strip{display:grid;grid-template-columns:repeat(6,minmax(145px,1fr));overflow-x:auto;gap:10px}
 .path-stage{padding:14px;background:#0d1b2e;border:1px solid #293e57;border-radius:8px;font-size:.85rem}
 
 .path-stage h4{border-bottom:1px solid #293e57;padding-bottom:9px;margin:0 0 16px;color:#f6f6ff;font-size:.92rem}
 .path-purchase,.path-icons{display:flex;align-items:center;gap:8px}
 .path-purchase + .path-purchase{margin-top:9px}
 .path-purchase small,.spell-card small{display:block;color:#c3c9dd}
-.path-stage:nth-child(-n+2) .path-purchase{flex-direction:column;text-align:center}
+.path-stage:is(:nth-child(1),:nth-child(3)) .path-purchase{flex-direction:column;text-align:center}
 .path-icons{flex-wrap:wrap;justify-content:center}
 .path-icons img,.path-icons .item-frame{width:34px;height:34px}
 .rune-build-tree:nth-child(2){display:flex;flex-direction:column}
@@ -162,6 +162,16 @@ input:is(:autofill, :-webkit-autofill) { box-shadow:0 0 0 1000px #0c1727 inset; 
 .champion-select-button { padding-left:50px; }
 .champion-select-button .select-spark { left:12px; display:grid; place-items:center; width:28px; }
 .select-spark .avatar-champ { width:28px; height:28px; margin:0; border-radius:5px; object-fit:cover; }
-.path-stage:nth-child(2) .path-icons { width:100%; flex-wrap:nowrap; gap:2px; font-size:10px; }
-.path-stage:nth-child(2) .path-icons .item-frame { flex:0 1 34px; min-width:0; height:auto; aspect-ratio:1; }
-.path-stage:nth-child(2) .item-frame :is(img,.asset-fallback) { width:100%; height:100%; min-width:0; }
+.path-stage:nth-child(3) .path-icons { width:100%; flex-wrap:nowrap; gap:2px; font-size:10px; }
+.path-stage:nth-child(3) .path-icons .item-frame { flex:0 1 34px; min-width:0; height:auto; aspect-ratio:1; }
+.path-stage:nth-child(3) .item-frame :is(img,.asset-fallback) { width:100%; height:100%; min-width:0; }
+.guide-notes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px}
+.guide-notes h3 {margin:0;font-size:15px;color:var(--cyan)}
+.guide-notes p {margin:6px 0;color:var(--text);line-height:1.5}
+.draft-targets {display:flex;gap:8px;align-items:center;margin:18px 0 10px}
+.draft-targets button {padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:#122138;color:var(--text)}
+.draft-targets [aria-pressed=true] {border-color:var(--cyan)}
+.alternatives-list,.alternatives-list .alternative-row {cursor:grab;touch-action:pan-y pinch-zoom;user-select:none}
+.alternatives-list.dragging,.alternatives-list.dragging * {cursor:grabbing}
+.alternatives-panel[hidden],.winrate[hidden] {display:none}
+#rune-description {max-height:calc(100dvh - 16px);overflow:auto}
