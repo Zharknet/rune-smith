@@ -175,3 +175,5 @@ input:is(:autofill, :-webkit-autofill) { box-shadow:0 0 0 1000px #0c1727 inset; 
 .alternatives-list.dragging,.alternatives-list.dragging * {cursor:grabbing}
 .alternatives-panel[hidden],.winrate[hidden] {display:none}
 #rune-description {max-height:calc(100dvh - 16px);overflow:auto}
+
+.main-content[hidden]{display:none!important}

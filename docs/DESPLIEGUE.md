@@ -68,3 +68,9 @@ El archivo configurado tiene prioridad. La siguiente consulta recoge una sustitu
 Restringe el acceso administrativo al alojamiento. Si despliegas varias instancias, aplica también un límite de peticiones compartido en el proxy de entrada.
 
 En producción configura NODE_ENV=production e inyecta una credencial específica para cada juego mediante el panel o un montaje privado. El servidor reserva la clave temporal compartida para desarrollo.
+
+## Navegación SPA
+
+Draft Advisor y TFT Explorer comparten una página y conservan sus formularios y resultados al cambiar de vista. Las rutas son /#/draft y /#/tft. Los enlaces directos y la recarga funcionan mediante el fragmento de URL. El historial del navegador permite volver a la vista anterior. La antigua entrada tft.html redirige a la vista TFT.
+
+El servicio Node sigue siendo necesario para las consultas y para custodiar las claves. Render debe ejecutar npm start. GitHub Pages puede servir la interfaz, pero requiere un backend para las funciones de datos.

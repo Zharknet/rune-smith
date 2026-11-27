@@ -196,7 +196,7 @@ bindRecommendationChoices = function(data) {
     button.onclick = () => selectCounter(data.candidates, button.dataset.champion);
   });
 };
-document.querySelector('#tftExplorerBtn')?.addEventListener('click',()=>{location.href='tft.html';});
+
 
 function runeBuildConfig(input){
   if(input&&typeof input==='object'&&!Array.isArray(input)){

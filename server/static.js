@@ -21,6 +21,7 @@ const files = [
   'js/tft/tft.js',
   'js/shared/rune-tooltip.js',
   'js/shared/pwa.js',
+  'js/shared/router.js',
 ];
 for (const file of files) {
   routes.set(file, file);

@@ -1,3 +1,4 @@
+(() => {
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 
 function barMarkup(rows) {
@@ -96,3 +97,5 @@ async function loadGuides() {
   } catch { list.textContent='Board guides unavailable.'; }
 }
 loadGuides();
+
+})();

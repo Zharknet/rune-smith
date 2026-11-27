@@ -12,7 +12,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="css/styles.css" />
-    <link rel="stylesheet" href="css/styles-extra.css?v=20261128-2" />
+    <link rel="stylesheet" href="css/styles-extra.css?v=20261128-spa" />
+  <link rel="stylesheet" href="css/tft.css?v=20261128-spa" />
   </head>
   <body>
     <div class="app-shell">
@@ -20,15 +21,15 @@
         <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span><span>RUNESMITH</span></div>
         <div class="workspace-label">WORKSPACE</div>
         <nav>
-          <button class="nav-item active"><span>⌁</span> Draft advisor</button>
-          <button class="nav-item" id="tftExplorerBtn"><span>◈</span> TFT explorer</button>
+          <a class="nav-item active" href="#/draft" data-view="draft"><span>⌁</span> Draft advisor</a>
+          <a class="nav-item" href="#/tft" data-view="tft"><span>◈</span> TFT explorer</a>
         </nav>
         <div class="sidebar-foot">
           <div class="sync-card"><span class="live-dot"></span><div><strong>Data synced</strong><small>Oct 12, 2026 · 14:32</small></div></div>
         </div>
       </aside>
 
-      <main class="main-content">
+      <main class="main-content" id="draftView">
         <header class="topbar"><div><span class="eyebrow">DRAFT ADVISOR / RANKED SOLO</span><h1>Your next match, <em>solved.</em></h1></div><div class="topbar-actions"><div class="patch-pill"><span class="pulse"></span> LIVE DATA <b id="patchVersion">PATCH —</b></div><button id="refreshAllBtn" class="refresh-btn">↻ Sync account</button></div></header>
         <section class="hero-grid">
           <div class="draft-panel panel">
@@ -65,12 +66,19 @@
 
         <footer><span>RUNESMITH ENGINE v0.1</span><span>Data is aggregated from public sources · Not affiliated with Riot Games</span></footer>
       </main>
+    <main class="main-content" id="tftView" hidden>
+      <header class="topbar"><div><span class="eyebrow">TFT EXPLORER / PROFILE INTELLIGENCE</span><h1>Your board, <em>decoded.</em></h1></div><div class="topbar-actions"><div class="patch-pill"><span class="pulse"></span> TFT DATA <b>LIVE</b></div><a class="refresh-btn" href="#/draft">← Draft advisor</a></div></header>
+      <section class="tft-hero panel"><div><h2>Explore a TFT profile</h2><p>Recent matches, most played units, active traits and team compositions.</p></div><form id="tftProfileForm" class="tft-form"><label>RIOT ID<input id="tftGameName" placeholder="Game name" required /></label><label>TAGLINE<input id="tftTagLine" placeholder="Tagline" required /></label><label>REGION<select id="tftRegion"><option value="euw1">EUW</option><option value="na1">NA</option><option value="kr">KR</option><option value="br1">BR</option><option value="jp1">JP</option><option value="eun1">EUN</option><option value="la1">LAN</option><option value="la2">LAS</option><option value="tr1">TR</option><option value="oc1">OCE</option></select></label><button class="sync-btn" type="submit">LOOK UP PROFILE</button></form><p role="status" id="tftStatus" class="tft-status">Enter a Riot ID to load a profile.</p></section>
+      <section class="tft-grid"><article class="panel tft-card profile-card"><div class="tft-card-head"><div><h2>TFT profile</h2></div></div><div id="tftProfile" class="tft-empty">Waiting for a profile</div></article><article class="panel tft-card"><div class="tft-card-head"><div><h2>Most played units</h2></div></div><div id="tftUnits" class="tft-bars"><div class="tft-empty">Waiting for a profile</div></div></article><article class="panel tft-card"><div class="tft-card-head"><div><h2>Active traits</h2></div></div><div id="tftTraits" class="tft-bars"><div class="tft-empty">Waiting for a profile</div></div></article><article class="panel tft-card"><div class="tft-card-head"><h2>Most used items</h2></div><div id="tftItems"><div class="tft-empty">Waiting for a profile</div></div></article><article class="panel tft-card matches-card"><div class="tft-card-head"><div><h2>Recent matches</h2></div><span id="tftMatchCount" class="fresh">—</span></div><div id="tftMatches" class="tft-matches"><div class="tft-empty">Waiting for a profile</div></div></article><article class="panel tft-card tier-card"><div class="tft-card-head"><div><h2>Team composition tier list</h2></div></div><div id="tftTierlist" class="tft-tierlist"></div></article></section>
+      <footer><span>RUNESMITH ENGINE v0.1</span><span>TFT data from the Riot API</span></footer>
+    </main>
     </div>
-<script src="js/draft/app.js?v=20261128-2"></script>
-<script src="js/shared/rune-tooltip.js?v=20261128-2"></script>
-    <script src="js/draft/live-api.js?v=20261128-2"></script>
-    <script src="js/draft/live-assets.js?v=20261128-2"></script>
-    <script src="js/draft/dashboard.js?v=20261128-2"></script>
+<script src="js/draft/app.js?v=20261128-spa"></script>
+<script src="js/shared/rune-tooltip.js?v=20261128-spa"></script>
+    <script src="js/draft/live-api.js?v=20261128-spa"></script>
+    <script src="js/draft/live-assets.js?v=20261128-spa"></script>
+    <script src="js/draft/dashboard.js?v=20261128-spa"></script>
     <script src="js/shared/pwa.js?v=20261120-2"></script>
+  <script src="js/shared/router.js?v=20261128-spa"></script>
   </body>
 </html>
