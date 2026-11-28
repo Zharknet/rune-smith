@@ -47,9 +47,10 @@ function renderMatches(details, ids, puuid) {
   $('#matchesList').innerHTML = cards || (ids || []).slice(0, 10).map(id => `<div class="match-row"><i class="match-result"></i><b>${dashboardText(id)}</b><small>DETAIL PENDING</small></div>`).join('') || '<div class="empty-line">No recent matches.</div>';
   $('#matchesCount').textContent = `${(ids || []).length} MATCHES`;
 }
+const startProfileQuery = profileCooldown($('#loadProfileBtn'), 'draft');
 async function syncAccount() {
   const gameName = $('#riotGameName').value.trim(), tagLine = $('#riotTagLine').value.trim(), region = $('#riotRegion').value;
-  if (!gameName || !tagLine) return;
+  if (!gameName || !tagLine || !startProfileQuery()) return;
   $('#competitiveRank').textContent = 'Loading ranks…';
   setProfileStatus('● SYNCING', 'syncing');
   try {
@@ -66,6 +67,7 @@ async function syncAccount() {
     $('#playerSummary').innerHTML = `<span class="console-icon">!</span><div><strong>Could not load profile</strong><small>Check the Riot ID, region and API key. (${dashboardText(error.message)})</small></div>`;
   }
 }
-$('#loadProfileBtn')?.addEventListener('click', syncAccount);
-$('#refreshAllBtn')?.addEventListener('click', syncAccount);
-syncAccount();
+$('#draftProfileForm').addEventListener('submit', event => {
+  event.preventDefault();
+  syncAccount();
+});

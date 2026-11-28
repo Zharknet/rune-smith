@@ -22,6 +22,7 @@ const files = [
   'js/shared/rune-tooltip.js',
   'js/shared/pwa.js',
   'js/shared/router.js',
+  'js/shared/profile-cooldown.js',
 ];
 for (const file of files) {
   routes.set(file, file);

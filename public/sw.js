@@ -1,23 +1,24 @@
-const CACHE_NAME = 'runesmith-shell-v26';
+const CACHE_NAME = 'runesmith-shell-v27';
 const APP_SHELL = [
   '/',
   '/index.html',
-  '/js/shared/router.js?v=20261128-tooltips',
+  '/js/shared/profile-cooldown.js?v=20261128-cooldown',
+  '/js/shared/router.js?v=20261128-cooldown',
   '/css/styles.css',
-  '/css/styles-extra.css?v=20261128-tooltips',
-  '/js/draft/app.js?v=20261128-tooltips',
-  '/js/draft/live-api.js?v=20261128-tooltips',
-  '/js/draft/live-assets.js?v=20261128-tooltips',
-  '/js/draft/dashboard.js?v=20261128-tooltips',
-  '/js/shared/rune-tooltip.js?v=20261128-tooltips',
+  '/css/styles-extra.css?v=20261128-cooldown',
+  '/js/draft/app.js?v=20261128-cooldown',
+  '/js/draft/live-api.js?v=20261128-cooldown',
+  '/js/draft/live-assets.js?v=20261128-cooldown',
+  '/js/draft/dashboard.js?v=20261128-cooldown',
+  '/js/shared/rune-tooltip.js?v=20261128-cooldown',
   '/js/shared/pwa.js?v=20261120-2',
   '/manifest.webmanifest',
   '/assets/icons/icon.svg',
   '/assets/icons/icon-192.png',
   '/assets/icons/icon-512.png',
   '/tft.html',
-  '/js/tft/tft.js?v=20261128-tooltips',
-  '/css/tft.css?v=20261128-tooltips'
+  '/js/tft/tft.js?v=20261128-cooldown',
+  '/css/tft.css?v=20261128-cooldown'
 ];
 
 self.addEventListener('install', event => {

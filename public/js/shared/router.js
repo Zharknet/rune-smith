@@ -3,7 +3,7 @@
   function loadTft() {
     if (tftScript) return;
     tftScript = document.createElement('script');
-    tftScript.src = 'js/tft/tft.js?v=20261128-tooltips';
+    tftScript.src = 'js/tft/tft.js?v=20261128-cooldown';
     tftScript.onerror = () => {
       tftScript.remove();
       tftScript = null;
