@@ -177,3 +177,5 @@ input:is(:autofill, :-webkit-autofill) { box-shadow:0 0 0 1000px #0c1727 inset; 
 #rune-description {max-height:calc(100dvh - 16px);overflow:auto}
 
 .main-content[hidden]{display:none!important}
+
+#rune-description .item-effect-name { color:#f2cc7b; font-weight:700; }

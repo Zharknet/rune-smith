@@ -3,7 +3,7 @@
   function loadTft() {
     if (tftScript) return;
     tftScript = document.createElement('script');
-    tftScript.src = 'js/tft/tft.js?v=20261128-spa';
+    tftScript.src = 'js/tft/tft.js?v=20261128-tooltips';
     tftScript.onerror = () => {
       tftScript.remove();
       tftScript = null;

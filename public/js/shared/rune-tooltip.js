@@ -13,6 +13,32 @@
     tip.append(node);
   }
 
+  function addItemDescription(description) {
+    // Parse in an inert template and copy only text and our own presentation nodes.
+    const template = document.createElement('template');
+    template.innerHTML = String(description || '');
+    const paragraph = document.createElement('p');
+    function appendText(source, destination) {
+      for (const child of source.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          destination.append(document.createTextNode(child.textContent));
+        } else if (child.nodeType === Node.ELEMENT_NODE) {
+          const tag = child.localName;
+          if (['script', 'style', 'iframe', 'object'].includes(tag)) continue;
+          if (tag === 'br') destination.append(document.createElement('br'));
+          else if (tag === 'passive' || tag === 'active') {
+            const name = document.createElement('span');
+            name.className = 'item-effect-name';
+            name.textContent = child.textContent;
+            destination.append(name);
+          } else appendText(child, destination);
+        }
+      }
+    }
+    appendText(template.content, paragraph);
+    tip.append(paragraph);
+  }
+
   function renderCard(button) {
     tip.replaceChildren();
     const item = button.dataset.itemId && window.runesmithAssets?.items?.find(
@@ -20,8 +46,7 @@
     );
     if (item) {
       addLine('strong', item.name);
-      const blocks = descriptionText(item.description).split(/\n\s*\n/);
-      for (const block of blocks) addLine('p', block.trim());
+      addItemDescription(item.description);
       if (Number.isFinite(item.gold?.total)) {
         const combine = item.gold.base === item.gold.total ? '' : ' (' + item.gold.base + ')';
         addLine('footer', 'Cost: ' + item.gold.total + combine);
