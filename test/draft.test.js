@@ -23,7 +23,7 @@ test('private files, invalid parameters and per-client quota',async t=>{
     if(root) break;
   }
   assert.ok(root);
-  for(const path of ['/.env','/..%2f.env','/server/server.js','/.git/config','/package.json']) {
+  for(const path of ['/.env','/..%2f.env','/server/server.js','/.git/config','/package.json','/%2e%2e/server/server.js','/.env.local','/docs/DESPLIEGUE.md']) {
     const res=await fetch(root+path);
     assert.equal(res.status,404,path);
     assert.ok(!(await res.text()).includes('private-test-marker'));
@@ -35,5 +35,13 @@ test('private files, invalid parameters and per-client quota',async t=>{
   assert.match(health.headers.get('content-security-policy'), /script-src 'self';/);
   assert.equal(health.headers.get('referrer-policy'),'no-referrer');
   assert.ok(!(await health.text()).includes('private-test-marker'));
-  assert.equal((await fetch(root+'/api/health')).status,429);
+  const limited = await fetch(root+'/api/health');
+  assert.equal(limited.status,429);
+  assert.ok(Number(limited.headers.get('retry-after')) > 0);
+  assert.equal(health.headers.get('cache-control'), 'no-store');
+  assert.equal(health.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.ok(!health.headers.get('content-security-policy').includes('unsafe-inline'));
+  const page = await fetch(root + '/');
+  assert.equal(page.status, 200);
+  assert.ok(!(await page.text()).includes('private-test-marker'));
 });

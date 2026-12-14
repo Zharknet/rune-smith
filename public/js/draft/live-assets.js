@@ -1,7 +1,7 @@
 function renderRuneLibrary(runes) {
   const grid = document.querySelector('#runeTreeGrid');
   if (!grid || !runes?.length) return;
-  grid.innerHTML = runes.map(tree => `<article class="rune-tree-card"><div class="rune-tree-head"><img src="${tree.icon}" alt="${tree.name}"><strong>${tree.name}</strong></div>${tree.slots.flat().map(rune => `<div class="rune-tree-rune"><img src="${rune.icon}" alt="${rune.name}"><span title="${rune.name}">${rune.name}</span></div>`).join('')}</article>`).join('');
+  grid.innerHTML = runes.map(tree => `<article class="rune-tree-card"><div class="rune-tree-head"><img src="${htmlText(tree.icon)}" alt="${htmlText(tree.name)}"><strong>${htmlText(tree.name)}</strong></div>${tree.slots.flat().map(rune => `<div class="rune-tree-rune"><img src="${htmlText(rune.icon)}" alt="${htmlText(rune.name)}"><span title="${htmlText(rune.name)}">${htmlText(rune.name)}</span></div>`).join('')}</article>`).join('');
 }
 async function loadGameAssets() {
   try {

@@ -69,3 +69,9 @@ Elige el rol y usa los controles **My champion** y **Opponent** para indicar a q
 La guía combina consejos de Data Dragon con pautas por alcance, clase y tipo de daño. Las estadísticas de las builds corresponden al campeón y rol. Las pautas de matchup son orientativas. Cuando Data Dragon omite un coeficiente, la ficha lo marca como no publicado. Los perfiles locales sirven como sugerencias cuando faltan estadísticas externas.
 
 `GET /api/recommendation?role=MID&champion=Ahri` devuelve la guía propia. Añade `&enemy=Zed` para la guía de enfrentamiento. La consulta solo con `enemy` conserva el contrato anterior. Ejecuta `npm test` para comprobar el aislamiento de los archivos privados, el límite por cliente y la resolución de variables de habilidades.
+
+## Seguridad y operación
+
+Ejecuta `node --test` y `node scripts/check-secrets.js` antes de publicar. El escáner comprueba el contenido actual de los archivos de Git y los nuevos sin ignorar. El proceso de publicación de Pages ejecuta ambos controles. El servicio Node aplica límites por cliente y por proceso. Los conectores personalizados requieren dominios autorizados en `SCRAPER_HOSTS`.
+
+Consulta el [informe de revisión](docs/AUDITORIA.md), la [configuración de producción](docs/DESPLIEGUE.md) y el [procedimiento de incidentes](SECURITY.md).

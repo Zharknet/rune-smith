@@ -181,3 +181,8 @@ input:is(:autofill, :-webkit-autofill) { box-shadow:0 0 0 1000px #0c1727 inset; 
 #rune-description .item-effect-name { color:#f2cc7b; font-weight:700; }
 
 .sync-btn:disabled { opacity:.6; cursor:wait; transform:none; }
+
+.core-caption { display:block; color:#98abc4; margin-top:6px; }
+span.avatar-champ { background:linear-gradient(135deg,#35536a,#172235); }
+.privacy-note { margin:1rem 0; font-size:.85rem; line-height:1.55; color:#b5c5da; }
+.privacy-note summary { cursor:pointer; }

@@ -6,8 +6,8 @@ function barMarkup(rows) {
   const max = Math.max(...rows.map(row => row.games), 1);
   return rows.map(row => `<div class="tft-bar"><div class="entry-head">
     ${row.image ? `<img src="${escapeHtml(row.image)}" width="32" height="32" tabindex="0" data-tooltip="${escapeHtml(row.name)}: ${escapeHtml(row.description || 'Trait description unavailable.')}" alt="${escapeHtml(row.name)}">` : ''}
-    <b>${escapeHtml(row.name)}</b>${Number.isFinite(row.cost) ? `<em>${row.cost} gold</em>` : ''}
-    <small>${row.games} games</small></div><span><i style="width:${row.games/max*100}%"></i></span></div>`).join('');
+    <b>${escapeHtml(row.name)}</b>${Number.isFinite(row.cost) ? `<em>${escapeHtml(row.cost)} gold</em>` : ''}
+    <small>${escapeHtml(row.games)} games</small></div><span><i data-width="${row.games/max*100}"></i></span></div>`).join('');
 }
 function queueMarkup(data) {
   if (data.leagueUnavailable) return 'Rank unavailable';
@@ -58,21 +58,23 @@ function assetImage(asset,className) {
 }
 function usageTable(rows, unitTable) {
   if (!rows?.length) return '<div class="tft-empty">No data in available matches</div>';
-  const body = rows.map(row => `<tr><td><div class="usage-name">${assetImage(row,'usage-icon')}<div>${escapeHtml(row.name)}${row.cost != null ? `<small>${row.cost} gold</small>` : ''}</div></div></td><td>${row.games}</td>${unitTable ? `<td>${row.average == null ? '—' : '#' + row.average.toFixed(2)}</td>` : ''}</tr>`).join('');
+  const body = rows.map(row => `<tr><td><div class="usage-name">${assetImage(row,'usage-icon')}<div>${escapeHtml(row.name)}${row.cost != null ? `<small>${escapeHtml(row.cost)} gold</small>` : ''}</div></div></td><td>${escapeHtml(row.games)}</td>${unitTable ? `<td>${row.average == null ? '—' : '#' + row.average.toFixed(2)}</td>` : ''}</tr>`).join('');
   return `<table class="usage-table"><thead><tr><th>${unitTable?'Champion':'Item'}</th><th>${unitTable?'Games':'Equipped'}</th>${unitTable?'<th>Avg. rank</th>':''}</tr></thead><tbody>${body}</tbody></table>`;
 }
 function matchMarkup(match) {
   const board = match.units.map(unit => `<div class="board-unit"><strong aria-label="${Number(unit.stars)} stars">${'★'.repeat(Math.min(5,Math.max(0,Number(unit.stars)||0)))}</strong>${assetImage(unit,'board-icon',unit.items.map(item=>item.name).join(', '))}<div class="equipped">${unit.items.map(item => assetImage(item,'equip-icon','Equipped by '+unit.name)).join('')}</div></div>`).join('');
-  const players = match.players.map(player => `<li class="${player.self?'own-player':''}"><small>#${player.placement}</small> ${escapeHtml(player.name)}</li>`).join('');
+  const players = match.players.map(player => `<li class="${player.self?'own-player':''}"><small>#${escapeHtml(player.placement)}</small> ${escapeHtml(player.name)}</li>`).join('');
   const duration = Math.floor(match.duration || 0);
   const queue = {1100:'Ranked',1090:'Normal',1160:'Double Up',1130:'Hyper Roll'}[match.queue] || 'TFT';
-  return `<details class="match-board history-layout"><summary><header><b>${cup(match.placement)} #${match.placement}</b><span>${queue} · Level ${match.level}</span>${duration ? `<span>${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')}</span>` : ''}<time>${new Date(match.date).toLocaleDateString('en-US')}</time></header><div class="board-details"><div class="unit-line">${board}</div><ol aria-label="Players by placement">${players}</ol></div></summary><small>Suggested layout by attack range. Match history does not include hex positions.</small>${hexBoard(match.units,false)}</details>`;
+  return `<details class="match-board history-layout"><summary><header><b>${cup(match.placement)} #${escapeHtml(match.placement)}</b><span>${escapeHtml(queue)} · Level ${escapeHtml(match.level)}</span>${duration ? `<span>${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')}</span>` : ''}<time>${new Date(match.date).toLocaleDateString('en-US')}</time></header><div class="board-details"><div class="unit-line">${board}</div><ol aria-label="Players by placement">${players}</ol></div></summary><small>Suggested layout by attack range. Match history does not include hex positions.</small>${hexBoard(match.units,false)}</details>`;
 }
 function renderTft(data){const account=data.account||{},icon=data.summoner?.profileIcon;
-  document.querySelector('#tftProfile').innerHTML=`<div class="tft-identity">${icon ? `<img class="tft-avatar" src="${escapeHtml(icon)}" alt="Profile icon">` : ''}<div><h3>${escapeHtml(account.gameName)}</h3><small>#${escapeHtml(account.tagLine)}</small><p>Level ${data.summoner?.level ?? '—'}</p></div></div><div class="tft-stat-grid">${queueMarkup(data)}</div>`;
+  document.querySelector('#tftProfile').innerHTML=`<div class="tft-identity">${icon ? `<img class="tft-avatar" src="${escapeHtml(icon)}" alt="Profile icon">` : ''}<div><h3>${escapeHtml(account.gameName)}</h3><small>#${escapeHtml(account.tagLine)}</small><p>Level ${escapeHtml(data.summoner?.level ?? '—')}</p></div></div><div class="tft-stat-grid">${queueMarkup(data)}</div>`;
   document.querySelector('#tftUnits').innerHTML=usageTable(data.topUnits,true);
   document.querySelector('#tftItems').innerHTML=usageTable(data.topItems,false);
-  document.querySelector('#tftTraits').innerHTML=barMarkup(data.topTraits);
+  const traits = document.querySelector('#tftTraits');
+  traits.innerHTML = barMarkup(data.topTraits);
+  for (const bar of traits.querySelectorAll('[data-width]')) bar.style.width = Number(bar.dataset.width) + '%';
   document.querySelector('#tftMatchCount').textContent=`${data.matches.length} MATCHES`;
   document.querySelector('#tftMatches').innerHTML=data.matches.map(matchMarkup).join('') || '<div class="tft-empty">No matches available</div>';
   }

@@ -1,3 +1,6 @@
+import { download, permitted } from './outbound.js';
+import { randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import { abilityDetails, laneGuide, matchupBoots } from './champion-guide.js';
 import { validateQuery, ipLimiter } from './request-policy.js';
 import { serveStatic } from './static.js';
@@ -14,7 +17,7 @@ const config = {
   riotRegion: process.env.RIOT_REGION || 'europe',
   ddragonVersion: process.env.DATA_DRAGON_VERSION || 'latest',
   cacheTtl: Number(process.env.DEFAULT_CACHE_TTL_MS || 900000),
-  maxCacheEntries: Number(process.env.CACHE_MAX_ENTRIES || 500),
+  maxCacheEntries: Math.min(1000, Math.max(1, Number(process.env.CACHE_MAX_ENTRIES) || 500)),
   allowScrapers: process.env.ALLOW_EXTERNAL_SCRAPERS === 'true',
   autoRefresh: process.env.AUTO_REFRESH_ENABLED !== 'false',
   autoRefreshInterval: Math.max(60000, Number(process.env.AUTO_REFRESH_INTERVAL_MS || 1800000)),
@@ -50,7 +53,15 @@ const riotOrigins = new Set(Object.values(regions).flatMap(({regional, platform}
 const cache = new Map();
 const hostGates = new Map();
 const robotsCache = new Map();
-const limiter = new Map();
+const riotSecond = ipLimiter(15, 1000);
+const riotWindow = ipLimiter(Math.min(100, Math.max(1, Number(process.env.RIOT_REQUESTS_PER_120S) || 90)), 120000);
+let pausedUntil = 0;
+function logEvent(level, event, fields = {}) {
+  console.log(JSON.stringify({level, event, ...fields}));
+}
+setInterval(() => {
+  for (const [key, entry] of cache) if (entry.staleUntil <= Date.now()) cache.delete(key);
+}, 60000).unref();
 const automation = { enabled: config.autoRefresh, running: false, lastRun: null, nextRun: null, refreshed: 0, errors: [] };
 const dynamicDdragonVersion = config.ddragonVersion === 'latest';
 let resolvedDdragonVersion = dynamicDdragonVersion ? null : config.ddragonVersion;
@@ -64,19 +75,22 @@ function cacheGet(key) {
   return value;
 }
 function cacheSet(key, data, ttl = config.cacheTtl) {
+  const personal = key.startsWith('riot:');
+  ttl = Math.min(personal ? 900000 : 86400000, Math.max(1, Number(ttl) || 900000));
   if (cache.size >= config.maxCacheEntries) {
     const oldest = [...cache.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed)[0];
     if (oldest) cache.delete(oldest[0]);
   }
-  cache.set(key, { data, expires: Date.now() + ttl, staleUntil: Date.now() + ttl * 3, lastUsed: Date.now() });
+  cache.set(key, { data, expires: Date.now() + ttl, staleUntil: Date.now() + ttl * (personal ? 1 : 3), lastUsed: Date.now() });
 }
 function retryAfter(response) {
   const header = Number(response.headers.get('retry-after') || 1);
-  return Number.isFinite(header) ? Math.min(header * 1000, 30000) : 1000;
+  return Number.isFinite(header) ? Math.max(1000, header * 1000) : 1000;
 }
 async function gate(host, minIntervalMs = 1000) {
   const previous = hostGates.get(host) || 0;
   const wait = Math.max(0, previous + minIntervalMs - Date.now());
+  if (wait > 30000) throw Error('Provider queue full');
   hostGates.set(host, Date.now() + wait);
   if (wait) await sleep(wait);
 }
@@ -105,13 +119,26 @@ async function requestProvider(url, options, {ttl, key, retries}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       await gate(host, host.includes('api.riotgames.com') ? 1200 : 2000);
-      const response = await fetch(url, { ...requestOptions, redirect: 'error', signal: AbortSignal.timeout(8000), headers: { accept: 'application/json', 'user-agent': 'Runesmith/0.1 (+respectful-public-data-client)', ...(options.headers || {}) } });
-      if (response.status === 429) { await sleep(retryAfter(response)); continue; }
+      if (token && (Date.now() < pausedUntil || !riotSecond('all') || !riotWindow('all'))) {
+        throw Object.assign(Error('Quota unavailable'), {status:429});
+      }
+      const response = await download(url, { ...requestOptions, riot: Boolean(token), redirect: 'error', signal: AbortSignal.timeout(8000), headers: { accept: 'application/json', 'user-agent': 'Runesmith/0.1 (+respectful-public-data-client)', ...(options.headers || {}) } });
+      if (response.status === 429) {
+        if (token) pausedUntil = Math.max(pausedUntil, Date.now() + retryAfter(response));
+        logEvent('warn', 'provider_limited');
+        throw Object.assign(Error('Quota unavailable'), {status:429});
+      }
       if (!response.ok) { const error = new Error(`${response.status} from ${host}`); error.status = response.status; error.host = host; throw error; }
       const raw = await response.text();
       const secrets = [...credentials.values(), token, ...sensitiveValues];
       if (secrets.some(secret => secret && raw.includes(secret))) throw Error('Invalid provider response');
       const data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') throw Error('Invalid response');
+      if (target.hostname === 'ddragon.leagueoflegends.com') {
+        if (target.pathname.endsWith('/versions.json') && !Array.isArray(data)) throw Error('Invalid versions');
+        if (target.pathname.includes('/data/') && !Array.isArray(data) &&
+            (!data.data || typeof data.data !== 'object')) throw Error('Invalid catalog');
+      }
       const normalized = JSON.stringify(data);
       if (secrets.some(secret => secret && normalized.includes(secret))) throw Error('Invalid provider response');
       cacheSet(key, data, ttl);
@@ -265,7 +292,7 @@ async function boardGuides() {
   const cached = cacheGet(key);
   if (cached?.expires > Date.now()) return cached.data;
   const [html,units,items] = await Promise.all([
-    fetch('https://tftacademy.com/tierlist/comps',{signal:AbortSignal.timeout(30000)})
+    download('https://tftacademy.com/tierlist/comps',{signal:AbortSignal.timeout(30000)})
       .then(response => response.ok ? response.text() : ''),
     tftCatalog('tft-champion',version), tftCatalog('tft-item',version)
   ]);
@@ -419,7 +446,7 @@ async function externalRows(role, enemy) {
     try {
       const result = await fetchJson(endpoint.toString(), {sensitiveValues:[endpoint.username,endpoint.password,...new URL(source.endpoint).searchParams.values()]}, { key: `${source.name}:${role}:${enemy}`, ttl: 1800000 });
       rows.push(...normalizeSourceRows(result.data, source.name));
-    } catch (error) { console.warn(`[${source.name}] unavailable`); }
+    } catch (error) { logEvent('warn', 'source_unavailable', {source:source.name}); }
   }
   return rows;
 }
@@ -486,7 +513,7 @@ async function itemStages(slug, lane) {
   const cached = cacheGet(key);
   if (cached?.expires > Date.now()) return cached.data;
   const url = 'https://op.gg/lol/champions/' + slug + '/build/' + lane;
-  const response = await fetch(url, {signal:AbortSignal.timeout(12000)});
+  const response = await download(url, {signal:AbortSignal.timeout(12000)});
   if (!response.ok || new URL(response.url).pathname !== new URL(url).pathname) return {};
   const stages = {};
   const labels = ['Starter items','Boots','Core builds','Fourth Item','Fifth Item','Sixth Item'];
@@ -520,7 +547,7 @@ async function counterPicks(role, enemy) {
   const cached = cacheGet(key);
   if (cached?.expires > Date.now()) return cached.data;
   const url = `https://op.gg/lol/champions/${slug}/counters/${lane}`;
-  const response = await fetch(url, {signal: AbortSignal.timeout(10000), headers: {'user-agent':'Runesmith/0.1'}});
+  const response = await download(url, {signal: AbortSignal.timeout(10000), headers: {'user-agent':'Runesmith/0.1'}});
   if (!response.ok || new URL(response.url).pathname.replace(/\/$/,'') !== new URL(url).pathname) return [];
   const html = (await response.text()).replace(/\\"/g, '"');
   const picks = new Map();
@@ -557,19 +584,19 @@ async function runAutomation(reason = 'interval') {
   automation.lastRun = new Date().toISOString();
   automation.nextRun = new Date(Date.now() + config.autoRefreshInterval).toISOString();
   automation.running = false;
-  console.log(`[automation:${reason}] refreshed=${refreshed} errors=${automation.errors.length}`);
+  logEvent('info', 'automation', {reason, refreshed, errors:automation.errors.length});
 }
 function normalizeSourceRows(payload, source) {
   const list = Array.isArray(payload) ? payload : payload?.data || payload?.matches || [];
   return list.map(row => ({ source, champion: row.champion || row.name, winRate: Number(row.winRate ?? row.win_rate ?? 0), games: Number(row.games ?? row.sampleSize ?? 0), items: row.items || row.coreItems || row.core_items || [], coreItems: row.coreItems || row.core_items || row.items || [], startingItems: row.startingItems || row.starting_items || [], postCoreItems: row.postCoreItems || row.post_core_items || row.postCore || [], situationalItems: row.situationalItems || row.situational_items || row.situational || [], boots: row.boots || row.bootsOptions || [], runes: row.runes || [], runeSelections: row.runeSelections || row.rune_selections || null, runeStyles: row.runeStyles || row.rune_styles || [], summonerSpells: row.summonerSpells || row.summoner_spells || row.spells || [], advice: row.advice || row.lanePlan || '', delta: row.delta || row.edge }));
 }
 async function allowedByRobots(url) {
-  if (url.protocol !== 'https:' || url.username || url.password) return false;
+  if (!permitted(url)) return false;
   const origin = url.origin, cached = robotsCache.get(origin);
   if (cached && cached.expires > Date.now()) return cached.allowed;
   try {
     await gate(url.host, 5000);
-    const response = await fetch(`${origin}/robots.txt`, { redirect:'error', signal:AbortSignal.timeout(8000), headers: { 'user-agent': 'Runesmith/0.1 (+respectful-public-data-client)' } });
+    const response = await download(`${origin}/robots.txt`, { redirect:'error', signal:AbortSignal.timeout(8000), headers: { 'user-agent': 'Runesmith/0.1 (+respectful-public-data-client)' } });
     if (!response.ok) { robotsCache.set(origin, { allowed: false, expires: Date.now() + 3600000 }); return false; }
     const text = await response.text();
     const blocked = text.split(/\r?\n/).some(line => /^\s*disallow:\s*\/\s*$/i.test(line));
@@ -593,8 +620,25 @@ function sameOrigin(req) {
   return [`http://localhost:${port}`, `http://127.0.0.1:${port}`].includes(origin);
 }
 const allowRequest = ipLimiter(Math.max(1, Number(process.env.API_REQUESTS_PER_MINUTE) || 120));
+const globalLimit = ipLimiter(1200);
+const expensiveLimit = ipLimiter(30);
+const trustedProxy = process.env.TRUSTED_PROXY_IP;
+function clientAddress(req) {
+  const peer = req.socket.remoteAddress;
+  if (trustedProxy && trustedProxy === peer) {
+    const forwarded = req.headers['x-forwarded-for']?.split(',').at(-1).trim();
+    if (isIP(forwarded)) return forwarded;
+  }
+  return peer;
+}
 async function handler(req, res) {
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://opgg-static.akamaized.net; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
+  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Cross-Origin-Opener-Policy','same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+  if (process.env.NODE_ENV === 'production' && process.env.PUBLIC_ORIGIN?.startsWith('https://')) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  }
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org https://opgg-static.akamaized.net; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'");
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -609,9 +653,15 @@ async function handler(req, res) {
   const url = new URL(req.url, `http://localhost:${port}`);
   if (req.method === 'GET' && url.pathname === '/') return serveStatic('index.html', res);
   if (req.method === 'GET' && !url.pathname.startsWith('/api/')) return serveStatic(url.pathname.slice(1), res);
-  if (!allowRequest(req.socket.remoteAddress)) {
+  const ip = clientAddress(req);
+  const expensive = /^\/api\/(player|matches|live|recommendation|tft\/profile|item-build|counter-picks|tft\/composition-rates)(\/|$)/.test(url.pathname);
+  if (!globalLimit('all') || !allowRequest(ip) || (expensive && !expensiveLimit(ip))) {
     res.setHeader('Retry-After','60');
     return json(res,429,{error:'rate_limited'});
+  }
+  for (const field of ['gameName','tagLine','champion','enemy','name']) {
+    const values = url.searchParams.getAll(field);
+    if (values.length === 1) url.searchParams.set(field, values[0].trim());
   }
   const invalid = validateQuery(url, regions);
   if (invalid) return json(res,invalid,{error:invalid === 404 ? 'not_found' : 'invalid_parameters'});
@@ -632,7 +682,7 @@ async function handler(req, res) {
     if (url.searchParams.has('role')) url.searchParams.set('role',url.searchParams.get('role').toUpperCase());
   }
   if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { ok: true, ...sourceStatus() });
-  if (req.method === 'GET' && url.pathname === '/api/automation/status') return json(res, 200, { ...automation, intervalMs: config.autoRefreshInterval, roles: config.autoRoles, enemies: config.autoEnemies });
+  if (req.method === 'GET' && url.pathname === '/api/automation/status') return json(res, 200, { enabled:automation.enabled, running:automation.running, lastRun:automation.lastRun, refreshed:automation.refreshed, errors:automation.errors.length });
   if (req.method === 'GET' && url.pathname === '/api/champions') {
     try { return json(res, 200, { data: await riotChampions(), source: 'data-dragon' }); } catch (error) { return json(res, 502, { error: 'riot_unavailable', message: 'Data provider unavailable' }); }
   }
@@ -751,7 +801,15 @@ async function handler(req, res) {
   return json(res, 404, { error: 'not_found' });
 }
 let activeRequests = 0;
-const server = http.createServer(async (req, res) => {
+const server = http.createServer({maxHeaderSize:16384, headersTimeout:10000, requestTimeout:15000, keepAliveTimeout:5000, connectionsCheckingInterval:5000}, async (req, res) => {
+  const requestId = randomUUID();
+  res.setHeader('X-Request-ID', requestId);
+  res.once('finish', () => {
+    const status = res.statusCode;
+    if (status === 429 || status >= 500 || status === 404) {
+      logEvent(status >= 500 ? 'error' : 'warn', 'http_status', {status, requestId});
+    }
+  });
   if (activeRequests >= 64) {
     res.setHeader('Retry-After', '5');
     return json(res, 503, {error:'server_busy'});
@@ -761,7 +819,14 @@ const server = http.createServer(async (req, res) => {
   catch { if (!res.headersSent) json(res, 500, {error:'internal_error', message:'Data provider unavailable'}); }
   finally { activeRequests--; }
 });
-server.listen(port, () => {
+server.maxHeadersCount = 100;
+server.maxRequestsPerSocket = 100;
+if (process.env.NODE_ENV === 'production' && process.env.REQUIRE_RIOT_KEYS === 'true' &&
+    (!credentials.key() || !credentials.key(true))) {
+  throw Error('Faltan las credenciales obligatorias de League o TFT.');
+}
+const bindHost = process.env.BIND_HOST || (process.env.RENDER === 'true' ? '0.0.0.0' : '127.0.0.1');
+server.listen(port, bindHost, () => {
   if (!credentials.key() && !credentials.key(true)) console.log('Data Dragon mode: player services require server credentials.');
   console.log(`Runesmith API listening on http://localhost:${server.address().port}`);
   if (automation.enabled) {

@@ -1,3 +1,4 @@
+import { download } from './outbound.js';
 // CommunityDragon publishes the game strings under the Data Dragon patch number.
 let currentPatch, pending;
 export function tftDescriptions(version) {
@@ -18,7 +19,7 @@ function plain(source, values = {}) {
     .replace(/¤%?/g,'').replace(/\s+([,.])/g,'$1').replace(/\s+/g,' ').trim();
 }
 async function load(patch) {
-  const res = await fetch('https://raw.communitydragon.org/'+patch+'/cdragon/tft/en_us.json',{signal:AbortSignal.timeout(60000)});
+  const res = await download('https://raw.communitydragon.org/'+patch+'/cdragon/tft/en_us.json',{signal:AbortSignal.timeout(60000)});
   if (!res.ok) throw Error('TFT descriptions unavailable');
   const data = await res.json(), result = new Map();
   const items = new Map(data.items.map(i=>[i.apiName,i]));

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 
 const publicDir = path.resolve(import.meta.dirname, '../public');
 const routes = new Map();
@@ -42,7 +42,13 @@ export async function serveStatic(requestPath, res) {
     res.end(JSON.stringify({error:'not_found'}));
     return;
   }
-  const body = await readFile(path.join(publicDir, file));
+  const target = path.resolve(publicDir, file);
+  const physical = await realpath(target).catch(() => null);
+  if (!physical || physical !== target || !physical.startsWith(publicDir + path.sep)) {
+    res.writeHead(404, {'cache-control':'no-store'});
+    return res.end();
+  }
+  const body = await readFile(physical);
   res.writeHead(200, {'content-type':types[path.extname(file)] + '; charset=utf-8', 'x-content-type-options':'nosniff'});
   res.end(body);
 }

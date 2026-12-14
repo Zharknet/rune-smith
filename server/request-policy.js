@@ -16,26 +16,37 @@ const patterns = {
 const label = /^[\p{L}\p{N}\p{M} .'’&-]{1,64}$/u;
 export function validateQuery(url, regions) {
   let route = url.pathname.slice(5);
-  if (/^matches\/[A-Z0-9]+_\d+$/.test(route)) route = 'matches/id';
+  if (route.startsWith('matches/')) {
+    if (!/^matches\/[A-Z0-9]{2,6}_\d{1,20}$/.test(route)) return 400;
+    route = 'matches/id';
+  }
   if (!Object.hasOwn(paramsByRoute,route)) return 404;
   const allowed = paramsByRoute[route].split(' ');
   for (const [key,value] of url.searchParams) {
+    if (!key || !value.trim() || value === '.' || value === '..') return 400;
     if (!allowed.includes(key) || url.searchParams.getAll(key).length !== 1) return 400;
     if (key === 'region' ? !Object.hasOwn(regions,value.toLowerCase()) && value !== 'sg2' : !(patterns[key] || label).test(value)) return 400;
   }
   return 0;
 }
 
-// A bounded fixed window; do not trust forwarding headers sent by browsers.
-export function ipLimiter(limit) {
-  let expires = 0;
-  const counts = new Map();
-  return (ip, now = Date.now()) => {
-    if (now >= expires) { counts.clear(); expires = now + 60000; }
-    if (!counts.has(ip) && counts.size >= 10000) return false;
-    const count = counts.get(ip) || 0;
-    if (count >= limit) return false;
-    counts.set(ip, count + 1);
+// Sliding windows, with bounded client count and periodic removal of inactive clients.
+export function ipLimiter(limit, interval = 60000) {
+  const clients = new Map();
+  let cleanup = 0;
+  return (key, now = Date.now()) => {
+    if (now >= cleanup) {
+      for (const [id, times] of clients) {
+        if (times.at(-1) <= now - interval) clients.delete(id);
+      }
+      cleanup = now + interval;
+    }
+    const times = clients.get(key) || [];
+    if (!times.length && clients.size >= 10000) return false;
+    while (times.length && times[0] <= now - interval) times.shift();
+    if (times.length >= limit) return false;
+    times.push(now);
+    clients.set(key, times);
     return true;
   };
 }

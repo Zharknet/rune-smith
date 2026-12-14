@@ -42,3 +42,34 @@ test('skill plan preserves the Sion opening and assigns every remaining level', 
     assert.ok(order.every(key => ['Q','W','E','R'].includes(key)));
   }
 });
+
+import { publicAddress, permitted } from '../server/outbound.js';
+import { ipLimiter, validateQuery } from '../server/request-policy.js';
+
+test('outbound connections require approved HTTPS and public IPv4', () => {
+  const hosts = new Set(['catalog.example']);
+  assert.ok(permitted(new URL('https://catalog.example/items'), hosts));
+  for (const url of ['http://catalog.example', 'https://other.example', 'https://catalog.example:444']) {
+    assert.equal(permitted(new URL(url), hosts), false);
+  }
+  for (const ip of ['127.0.0.1','10.0.0.1','172.16.0.1','192.168.1.1','169.254.169.254','::1','fd00::1','fe80::1']) {
+    assert.equal(publicAddress(ip), false);
+  }
+  assert.equal(publicAddress('1.1.1.1'), true);
+});
+
+test('sliding budget ages out individual requests and separates clients', () => {
+  const allow = ipLimiter(2, 1000);
+  assert.ok(allow('a', 0));
+  assert.ok(allow('a', 990));
+  assert.ok(allow('b', 995));
+  assert.equal(allow('a', 999), false);
+  assert.ok(allow('a', 1000));
+  assert.equal(allow('a', 1001), false);
+});
+
+test('request schema rejects empty player names and malformed identifiers', () => {
+  for (const route of ['player?gameName=%20', 'matches/id', 'matches?count=101', 'player?region=euw&region=euw']) {
+    assert.equal(validateQuery(new URL('https://example.org/api/' + route), {euw:{}}), 400);
+  }
+});
